@@ -1,5 +1,0 @@
-faster-whisper
-numpy
-soundfile
-Pillow
-requests

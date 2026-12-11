@@ -1,6 +1,6 @@
 # Hướng Dẫn Tạo Bộ Skill Mới Chuẩn Kiến Trúc V51 Để Đẩy Lên GitHub
 
-Tài liệu chuẩn hóa giúp bạn tự tạo (hoặc ra lệnh cho AI tạo) bất kỳ bộ skill mới nào — ví dụ: làm TVC sản phẩm, video Ngồi Bàn, video Review, dựng Premiere/CapCut — với **định dạng, quy tắc và cấu trúc giống hệt** thư mục [`skill tạo video nam drama muse/`](./skill%20t%E1%BA%A1o%20video%20nam%20drama%20muse/).
+Tài liệu chuẩn hóa giúp bạn tự tạo (hoặc ra lệnh cho AI tạo) bất kỳ bộ skill mới nào — ví dụ: làm TVC sản phẩm, video Ngồi Bàn, video Review, dựng Premiere/CapCut — với **định dạng, quy tắc và cấu trúc giống hệt** bộ chuẩn [`skill swarm làm phim nam drama muse/`](./skill%20swarm%20l%C3%A0m%20phim%20nam%20drama%20muse/).
 
 ---
 
@@ -39,7 +39,7 @@ Tài liệu chuẩn hóa giúp bạn tự tạo (hoặc ra lệnh cho AI tạo) 
 ```text
 kho-skill-video/
 ├── HUONG_DAN_TAO_SKILL_CHUAN_DE_DAY_GIT.md   # File hướng dẫn chuẩn này
-├── skill tạo video nam drama muse/           # Gói mẫu số 1
+├── skill swarm làm phim nam drama muse/      # Gói chuẩn V52 (Swarm cách ly vai trò)
 └── <ten-goi-skill-moi>/                      # Gói mới của bạn
     ├── README.md                             # Tổng quan, luật cứng, cấu trúc, cài đặt nhanh
     ├── HUONG_DAN_SU_DUNG.md                  # Hướng dẫn từng bước từ A-Z trên máy trắng
