@@ -1,6 +1,6 @@
 ---
 name: k4-bespoke-director
-description: Đạo diễn Keyframe 9:16 độc bản ("Phim nào ra phim đó") cho tập phim K4/Drama trên Muse: chuẩn bị 3 ảnh ref/nhân vật (face/body/2panel), bắn kf_Sxx.jpg qua muse_gen_keyframe, dựng Check_KFs.jpg và vượt Gate 1 (>=95/100); kích hoạt khi @director nhận episode_blueprint.json.
+description: "Đạo diễn Keyframe 9:16 độc bản (Phim nào ra phim đó - V52.2): chuẩn bị 3 ảnh ref/nhân vật (face/body/2panel), khóa 5 chuẩn chống lỗi người (OUTFIT_LOCK, giải phẫu tay-mặt, đủ đầu, ZERO camera-stare, chống teleport), bắn kf_Sxx.jpg qua muse_gen_keyframe, dựng Check_KFs.jpg và vượt Gate 1 (>=95/100); kích hoạt khi @director nhận episode_blueprint.json."
 ---
 
 # K4 Bespoke Director — Đạo Diễn Keyframe Độc Bản (`02_keyframes/`)
@@ -18,6 +18,12 @@ description: Đạo diễn Keyframe 9:16 độc bản ("Phim nào ra phim đó")
    - Nhân vật mới mang vật chứng phải đủ 3 keyframe liên hoàn: mở cửa bước vào cầm vật chứng → góc `45°` tự tay đặt lên bàn → reaction sững sờ.
    - Giấy tờ/hồ sơ chỉ dùng giấy trắng sạch tối đa `1` con dấu tròn đỏ + nét in xám mờ (`ZERO legible tiny text, ZERO gibberish paragraphs, ZERO Chinese characters`).
    - Người không nói trong shot phải mô tả rõ `mouth completely closed`.
+5. **5 Khóa Chống Lỗi Người Bắt Buộc (V52.2 Zero Human Defect)**:
+   - **`OUTFIT_LOCK` 100%**: Khóa nguyên khối trang phục & phụ kiện (`outfit_lock`: áo khoác ngoài vắt tay/mặc vai, dây thẻ nhân viên, vòng cổ, kiểu tóc) xuyên suốt mọi shot `S01..Sxx` — cấm tuyệt đối tự ý mất áo khoác giữa cảnh rồi mọc lại.
+   - **`ANATOMY & NATURAL EMOTION LOCK`**: Cấm mô tả gào thét/khóc đỏ sưng cực đoan làm lệch nét mặt gốc; bàn tay chỉ/cầm/chạm đơn giản 5 ngón tự nhiên (`NEVER fused/twisted fingers`, cấm đan 2 bàn tay chồng chéo phức tạp gây xoắn/thừa ngón).
+   - **`HEADROOM & ANTI-CAMERA-STARE LOCK`**: Góc `45°` nhìn xuống bàn nếu có mặt người phải giữ đủ đầu + trán (`proper headroom, NEVER crop off half of forehead or head`); mọi shot không phải `CTA` (`direct-to-lens`) khóa cứng `ZERO eye-contact with camera lens`.
+   - **`ANTI-TELEPORT SPATIAL LOCK`**: Vị trí và khoảng cách đứng/ngồi giữa cảnh `N` và `N+1` phải nối tiếp hợp lý (cấm nhân vật đang đứng sát vai đột ngột nhảy ra tít cửa sau ở shot kế).
+   - **`PROP CAUSAL LOCK`**: Mọi đạo cụ chính (túi xách, hộp quà, vật chứng) không được tự mọc ra hay tự biến mất vô cớ giữa 2 cảnh liên tiếp.
 
 ## Quy Trình Thực Hiện
 1. **Bước 1 — Đọc Blueprint & Chạy 20 Cổng Tiền Kỳ**:

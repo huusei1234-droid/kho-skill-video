@@ -312,7 +312,8 @@ def build_speaker_lipsync_strip(mp4_path: str, cuts: list, words: list, out_dir:
 
     for r_idx, (cno, s, e, w0, w1, lbl, txt) in enumerate(spoken_cuts):
         y0 = r_idx * row_h
-        dr.text((8, y0 + 7), f"CUT #{cno:02d} [{w0:.2f}-{w1:.2f}s] THOAI: {txt}", fill=(120, 245, 255), font=font_lbl)
+        hdr_txt = f"CUT #{cno:02d} [{w0:.2f}-{w1:.2f}s] {lbl} | {txt}"
+        dr.text((8, y0 + 7), hdr_txt[:84], fill=(120, 245, 255), font=font_lbl)
         for k in range(n_samples):
             frac = (k + 0.5) / n_samples
             ts = min(e - 0.05, max(s + 0.05, w0 + (w1 - w0) * frac))
@@ -320,8 +321,8 @@ def build_speaker_lipsync_strip(mp4_path: str, cuts: list, words: list, out_dir:
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{ts:.2f}", "-i", mp4_path, "-frames:v", "1", tmp_jpg], check=True)
             im = Image.open(tmp_jpg).convert("RGB")
             iw, ih = im.size
-            # Crop upper-middle 70% where faces & mouths are clearest
-            face_zone = im.crop((int(iw * 0.04), int(ih * 0.08), int(iw * 0.96), int(ih * 0.72))).resize((tw - 6, th - 6), Image.LANCZOS)
+            # Crop upper-top 72% (0.02..0.74) to keep full heads/foreheads and mouths clearly visible
+            face_zone = im.crop((int(iw * 0.04), int(ih * 0.02), int(iw * 0.96), int(ih * 0.74))).resize((tw - 6, th - 6), Image.LANCZOS)
             sheet.paste(face_zone, (6 + k * tw, y0 + 34))
             dr.rectangle([6 + k * tw, y0 + 34, 92 + k * tw, y0 + 58], fill=(0, 0, 0))
             dr.text((10 + k * tw, y0 + 37), f"{ts:.2f}s", fill=(255, 230, 80), font=font_lbl)

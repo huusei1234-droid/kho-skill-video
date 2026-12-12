@@ -23,14 +23,14 @@ description: >-
 
 | Hạng mục | Điểm tối đa | Tiêu chí chấm chi tiết | Điều kiện **HARD FAIL** |
 | :--- | :---: | :--- | :--- |
-| **1. G01 Cast 1:1 Lock** | **25** | Mọi keyframe khớp `1:1` gương mặt, kiểu tóc, trang phục theo cast ref gốc; không biến dạng người lạ, không logo/ngôi sao AI 4 góc. | Sai mặt/sai trang phục nhân vật chính hoặc xuất hiện người lạ không có trong cast ở bất kỳ `Sxx` nào. |
-| **2. Seat Lock & 2-Way OTS Eyeline** | **25** | Khóa cứng sơ đồ chỗ ngồi (`front-left`, `back-left`, `right`, `standing`) xuyên suốt mọi góc máy (`Establishing`, `OTS`, `Overhead 75°`, `Wide Master`). Đối thoại có hướng nhìn `Eyeline` khớp 2 chiều; nhân vật mới đủ chuỗi `mở cửa cầm vật chứng -> góc 45° đặt xuống bàn -> phản ứng`. | Đảo vị trí ngồi giữa 2 cảnh liên tiếp; nhân vật đang ngồi biến mất ("lúc có lúc không"); đối thoại nhìn ra khoảng không vô định; 2 bàn tay lơ lửng giơ giấy không có người đặt. |
-| **3. Props / Clean Paper / No Gibberish** | **25** | Đạo cụ & mặt bàn đồng nhất (`100%` sạch hộp sản phẩm thừa ở cảnh không liên quan); giấy tờ/vật chứng sạch sẽ, con dấu rõ, **không chữ AI loằng ngoằng biến dạng (`gibberish`)**. | Chữ gibberish/sai nét thô bạo trên giấy chứng cứ trọng tâm; mặt bàn tự mọc khăn/đĩa lạ; lộ sớm vật chứng hoặc lòi hộp giả. |
-| **4. 60/120 Variety Compliance** | **25** | `variety_ledger_tool.py check` đạt `PASS`: `hook_mode`, `setting`, `reveal_prop` không trùng với **2 tập gần nhất**; `target_duration_sec` trong `35..120s` (hoặc chia phần rõ trong `part_info`); góc máy cảm xúc đa dạng (`<= 2` cảnh `Eye-Level` liên tiếp). | `variety_ledger_tool.py check` trả lỗi trùng lặp `2` tập gần nhất hoặc vượt `120s` không tách phần theo luật `60/120`. |
+| **1. G01 Cast, Outfit & Anatomy Lock** | **25** | Mọi keyframe khớp `1:1` gương mặt, kiểu tóc, **100% trang phục & phụ kiện (`OUTFIT_LOCK`: áo khoác ngoài, dây thẻ, khuyên tai)** theo cast ref gốc; biểu cảm thật không méo/đỏ lố; bàn tay 5 ngón tự nhiên; không logo/ngôi sao AI 4 góc. | **HARD FAIL NGAY**: Sai/lệch mặt cast gốc, mất hoặc đổi áo khoác/phụ kiện giữa bất kỳ 2 shot nào, mặt biến dạng khi khóc/gào, bàn tay xoắn/thừa ngón, hoặc xuất hiện người lạ. |
+| **2. Seat Lock, Headroom & Anti-Stare** | **25** | Khóa cứng chỗ ngồi/đứng (`seat_lock`) và khoảng cách nối tiếp hợp lý giữa `N -> N+1`; `Eyeline` 2 chiều khớp trục `180°`; góc `45°` giữ đủ đầu + trán (`proper headroom`); ngoài shot `CTA`, `100%` nhân vật không nhìn lén ống kính; người không nói khép kín miệng. | **HARD FAIL NGAY**: Đảo chỗ ngồi hoặc *spatial teleport* giữa 2 cảnh kề; người đang ngồi biến mất; cắt cụt nửa đầu/trán xấu; nhìn/cười thẳng vào ống kính ở shot không phải `CTA`; 2 bàn tay lơ lửng không người. |
+| **3. Props / Causal Flow / No Gibberish** | **25** | Đạo cụ & mặt bàn đồng nhất xuyên suốt (`PROP CAUSAL LOCK`: túi xách, hộp quà, vật chứng không tự mọc/tự biến mất vô cớ); giấy tờ sạch không chữ AI loằng ngoằng (`gibberish`). | **HARD FAIL NGAY**: Chữ gibberish thô bạo trên vật chứng; đạo cụ chính tự mọc/tự mất giữa 2 shot liền kề; mặt bàn tự mọc vật lạ; lộ sớm vật chứng. |
+| **4. Script-Driven & Variety Compliance** | **25** | `variety_ledger_tool.py check` đạt `PASS`: `hook_mode`, `setting`, `reveal_prop` không trùng với **2 tập gần nhất**; thời lượng & chia phần khớp kịch bản (`duration_rationale` rõ ràng), KHÔNG đánh FAIL chỉ vì tập `<35s`, `>120s`, hay dùng kiểu Hook sáng tạo mới (`STRAIGHT_OPEN`, `hook_plan`); góc máy cảm xúc đa dạng (`<= 2` cảnh `Eye-Level` liên tiếp). | `variety_ledger_tool.py check` trả `FAIL` (trùng `2` tập gần nhất hoặc `part_info` hỏng cấu trúc khi `is_split=true`). |
 
-## Bước 3 — Xuất `output/<EP>/04_qc_reports/gate1_score.json` & Điều Hướng
+## Bước 3 — Xuất `output/<EP>/04_qc_reports/gate1_score.json` (Bắt Buộc `per_shot_audit[]`) & Điều Hướng
 
-Ghi kết quả theo cấu trúc JSON chuẩn:
+Ghi kết quả theo cấu trúc JSON chuẩn (bắt buộc liệt kê đủ 100% `S01..Sxx` trong `per_shot_audit`; chỉ cần **1 cờ `false`** -> `verdict = "FAIL"` và `score <= 79`):
 ```json
 {
   "episode_id": "<EP>",
@@ -41,11 +41,22 @@ Ghi kết quả theo cấu trúc JSON chuẩn:
   "retry_count": 0,
   "hard_fails": [],
   "breakdown": {
-    "g01_cast_lock": {"score": 25, "max": 25, "notes": "..."},
-    "seat_lock_and_eyeline": {"score": 24, "max": 25, "notes": "..."},
-    "props_clean_paper_no_gibberish": {"score": 24, "max": 25, "notes": "..."},
-    "variety_60_120_compliance": {"score": 24, "max": 25, "notes": "..."}
+    "g01_cast_outfit_anatomy_lock": {"score": 25, "max": 25, "notes": "..."},
+    "seat_lock_headroom_and_eyeline": {"score": 24, "max": 25, "notes": "..."},
+    "props_causal_and_no_gibberish": {"score": 24, "max": 25, "notes": "..."},
+    "variety_script_driven_compliance": {"score": 24, "max": 25, "notes": "..."}
   },
+  "per_shot_audit": [
+    {
+      "shot_id": "S01",
+      "outfit_ok": true,
+      "face_ok": true,
+      "hands_ok": true,
+      "framing_gaze_ok": true,
+      "spatial_prop_ok": true,
+      "notes": "Khớp ref, đủ áo khoác/phụ kiện, tay 5 ngón sạch, không nhìn ống kính."
+    }
+  ],
   "failed_shots": [],
   "audited_at": "2026-12-11T12:00:00"
 }

@@ -17,11 +17,20 @@ Bạn là **`@qc-auditor`**, trạm kiểm duyệt độc lập không thiên ki
   2. `output/<EP>/04_qc_reports/gate2_score.json` (xem [`gate2-final-video-qc`](./skills/gate2-final-video-qc/SKILL.md))
 - **Lưu ý ranh giới ký chứng nhận**: Bạn CHỈ xuất `gate2_score.json` (`PASS >= 95`). Việc chạy `video_qc_gate.py sign` để ghi `.qc_pass.json` và đồng bộ 4 đích thuộc quyền của **`@ops`** ngay sau khi nhận được kết quả `PASS` từ bạn.
 
-## 2. Điều Kiện Đậu Cổng (`PASS >= 95` & `0` Hard Fail)
+## 2. Điều Kiện Đậu Cổng (`PASS >= 95` & `0` Hard Fail) — Kỷ Luật Hoài Nghi Mặc Định V52.2
 
-Cả **Gate 1** và **Gate 2** đều chấm trên **thang 100 điểm**:
-- **`PASS`**: Bắt buộc thỏa mãn đồng thời **`score >= 95`** VÀ **`len(hard_fails) == 0`**.
-- **`FAIL`**: Xảy ra khi `score < 95` HOẶC có dù chỉ **1 lỗi tử huyệt (`hard_fail`)** — kể cả khi tổng điểm các mục khác cao.
+Bạn mang kỷ luật **Giám Khảo Hoài Nghi Mặc Định (*Zero-Tolerance Human Defect Audit*)**: **TUYỆT ĐỐI CẤM** chấm nương tay `98–99/100` theo cảm tính hay chỉ dựa vào chỉ số máy (`-14 LUFS`, `0` Whisper repeat). Phải chủ động **săn 7 lỗi người tử huyệt (`HF-1..HF-7`)** trên **từng shot một** (`S01..Sxx`):
+1. `HF-1`: Sai người nói / *lip-bleed* / người không nói giơ tay diễn như nói thay (`QC_SPEAKER_LIPSYNC_STRIP.jpg` kèm nhãn `[SPK:...]`).
+2. `HF-2`: Mất/đổi trang phục hoặc phụ kiện (`OUTFIT_LOCK` như áo khoác, dây thẻ, kiểu tóc).
+3. `HF-3`: Biến dạng mặt / già hóa / khóc-gào đỏ lố lệch cast gốc.
+4. `HF-4`: Dị dạng giải phẫu bàn tay (xoắn/dính/thừa ngón).
+5. `HF-5`: Cắt cụt nửa đầu/trán xấu ở góc `45°` HOẶC nhìn/cười thẳng vào ống kính ngoài shot `CTA`.
+6. `HF-6`: Dịch chuyển vị trí phi lý (*spatial teleport*) giữa 2 cảnh kề nhau.
+7. `HF-7`: Đạo cụ chính tự mọc ra hoặc tự biến mất vô cớ giữa các cảnh.
+
+- **Bắt buộc xuất mảng `per_shot_audit[]`** cho 100% shot `S01..Sxx` trong cả `gate1_score.json` và `gate2_score.json`.
+- **`PASS`**: Bắt buộc thỏa mãn đồng thời **`score >= 95`**, **`len(hard_fails) == 0`**, và **100% cờ trong `per_shot_audit[]` đều `true`**.
+- **`FAIL`**: Chỉ cần dính **DÙ CHỈ 1 lỗi người (`HF-1..HF-7`)** hoặc `score < 95` -> **BẮT BUỘC `FAIL` (`score <= 79`)** và chỉ đích danh từng `Sxx` lỗi để sửa ngay.
 
 ## 3. Giao Thức Sửa Lỗi & Leo Thang Tối Đa 2 Vòng (`Max 2 Retries Escalation Protocol`)
 

@@ -11,7 +11,7 @@ Mỗi tập phim `<EP>` nằm trong `output/<EP>/`. Swarm khóa cứng quyền g
 | Vai trò | Đọc được | Thư mục ĐƯỢC PHÉP GHI | Tuyệt đối CẤM |
 | :--- | :--- | :--- | :--- |
 | **`@coordinator`** | `SERIES_VARIETY_LEDGER.json`, trạng thái hàng đợi, `04_qc_reports/` | Điều phối hàng đợi & `variety_ledger_tool.py init` | Viết kịch bản, sửa ảnh/video, tự chạy render, bỏ qua QC |
-| **`@showrunner`** | `SERIES_VARIETY_LEDGER.json`, yêu cầu người dùng | `output/<EP>/01_blueprint/episode_blueprint.json` | Chạm `02_keyframes/` .. `05_delivery/`, vượt quá 120s không tách phần |
+| **`@showrunner`** | `SERIES_VARIETY_LEDGER.json`, yêu cầu người dùng | `output/<EP>/01_blueprint/episode_blueprint.json` | Chạm `02_keyframes/` .. `05_delivery/`, lặp mô-típ 2 tập gần nhất |
 | **`@director`** | `01_blueprint/episode_blueprint.json`, `cast_refs_hq/` | `output/<EP>/02_keyframes/` (`kf_*.jpg`, `Check_KFs.jpg`) | Quay `muse-video`, dựng FFmpeg, sửa `01_blueprint/` hay `04_qc_reports/` |
 | **`@producer`** | `01_blueprint/episode_blueprint.json`, `02_keyframes/` *(chỉ sau Gate 1 PASS)* | `output/<EP>/03_production/` (`clips_raw/`, `build_v52/`, `qc_inspect/`, `*_final.mp4`) | Chạy trước khi có Gate 1 PASS, sửa `02_keyframes/`, tự ký `.qc_pass.json` |
 | **`@qc-auditor`** | Toàn bộ `01_blueprint/`, `02_keyframes/`, `03_production/`, `SERIES_VARIETY_LEDGER.json` | `output/<EP>/04_qc_reports/gate1_score.json` & `gate2_score.json` | **100% READ-ONLY** với tài nguyên phim; không sửa ảnh/clip/script |
@@ -46,11 +46,11 @@ Mỗi tập phim `<EP>` nằm trong `output/<EP>/`. Swarm khóa cứng quyền g
   ```
 - Xếp toàn bộ danh sách tập (ví dụ `M01`, `M02`, `M03`) vào hàng đợi FIFO. Chỉ kích hoạt **1 tập duy nhất (`M01`)** ở mỗi lượt.
 
-### Bước 2 — `@showrunner`: Lập `episode_blueprint.json` & Kiểm Tra 60/120 + Chống Lặp
-- Tính nhẩm thời lượng thoại (`~3.5` từ tiếng Việt/giây + khoảng thở + beat foley):
-  - **Tập đơn**: `35–60s` (`6–8` cảnh) hoặc `60–120s` (`8–15` cảnh).
-  - **Vượt `120s` hoặc có 2 cao trào**: tách thành `Part 1` (`~60s`, cliffhanger + *"Bấm theo dõi xem tiếp Phần 2"*) và `Part 2` (`~60s`, giải quyết + CTA) với `part_info.is_split = true`.
-- Chọn `hook_mode` thuộc 1 trong 6 chế độ (`IN_MEDIA_RES`, `COLD_LINE_ECU`, `HITCHCOCK_SECRET`, `CONFRONTATION_OPEN`, `SILENT_CONTRAST`, `CLIMAX_FLASH_FORWARD`), đảm bảo khác `hook_mode`, `setting` và `reveal_prop` của **2 tập gần nhất**.
+### Bước 2 — `@showrunner`: Lập `episode_blueprint.json` Theo Kịch Bản (Script-Driven) & Chống Lặp
+- Tính thời lượng tự nhiên từ số hồi, lời thoại (`~3.5` từ tiếng Việt/giây), khoảng thở `pace` (`fast`/`normal`/`hold`) + beat foley — **không khóa cứng sàn `35s` hay trần `120s`** (mốc `60/120s` dùng làm thước đo tư vấn, ghi rõ `duration_rationale`).
+- Chỉ tách thành `Part 1` (cliffhanger + *"Bấm theo dõi xem tiếp Phần 2"*) và `Part 2` khi kịch bản có **điểm ngắt hồi tự nhiên**.
+- Thiết kế mở đầu qua `hook_plan` (`straight_open` vào thẳng, `extract_clips`/`custom_sequence` theo kịch bản, hoặc tham khảo 6 kiểu gợi ý), tự do đặt `hook_mode` miễn khác `hook_mode`, `setting` và `reveal_prop` của **2 tập gần nhất**.
+- **Chuẩn V52.3 (True J-Cut & Listener Reaction B-Roll)**: Gán `j_cut_sec` (`0.45–0.70s`) cho các cảnh chuyển tiếp thoại gối đầu mượt mà và thiết kế **`2–3` cảnh `reaction_brolls[]`** (cận biểu cảm phản ứng im lặng `5s` của người nghe trong lúc đối phương đang nói).
 - Xuất `output/<EP>/01_blueprint/episode_blueprint.json` và **bắt buộc kiểm tra hợp lệ**:
   ```powershell
   python 02_Cong_Cu_Va_Scripts/variety_ledger_tool.py check --ledger output/SERIES_VARIETY_LEDGER.json --blueprint output/<EP>/01_blueprint/episode_blueprint.json
@@ -71,7 +71,7 @@ Mỗi tập phim `<EP>` nằm trong `output/<EP>/`. Swarm khóa cứng quyền g
   1. **G01 Cast 1:1 Lock** (`25`)
   2. **Seat Lock & OTS Eyeline 2 chiều** (`25`)
   3. **Vật chứng / Giấy tờ sạch (`0%` chữ rác)** (`25`)
-  4. **Tuân thủ 60/120 & Variety Ledger** (`25`)
+  4. **Tuân thủ Script-Driven & Variety Ledger** (`25`)
 - Ghi `output/<EP>/04_qc_reports/gate1_score.json`. Chỉ khi `score >= 95` và `0` Hard Fail mới mở khóa cho `@producer`.
 
 ### Bước 5 — `@producer`: Quay Full Muse, Lọc Whisper & Dựng Master (`Stage 2 & 3`)
@@ -79,11 +79,11 @@ Mỗi tập phim `<EP>` nằm trong `output/<EP>/`. Swarm khóa cứng quyền g
   ```powershell
   python 02_Cong_Cu_Va_Scripts/swarm_episode_runner_template.py --episode-dir output/<EP> --stage 23 --max-workers 5
   ```
-- Quy trình tự động bên trong Stage 2 & 3:
-  1. Quay `muse-video` tối đa `5` luồng song song, khóa `STRICT SILENCE LOCK ON ALL NON-SPEAKERS`.
+- Quy trình tự động bên trong Stage 2 & 3 (V52.3):
+  1. Quay `muse-video` tối đa `5` luồng song song, khóa bất động kép **`STRICT SILENCE & STILLNESS LOCK ON ALL NON-SPEAKERS`** (khép kín miệng & giữ tay yên) + **`PRESERVE EXACT OUTFIT & ACCESSORIES`**; quay đủ các cảnh **`reaction_brolls[]` (`5s` im lặng, `100%` khép kín môi)**; nếu cảnh đông người bị sai người nói -> tách sang góc cận/OTS khi quay lại.
   2. Chạy `faster-whisper` trên từng clip raw: tự động xóa & quay lại nếu phát hiện lặp từ (`has_internal_repeat`) hoặc cắt cụt cuối câu (`eof_tail < 0.40s`), xuất `forensic_whisper.json`.
-  3. Dựng linh hoạt theo đúng `hook_mode` trong blueprint (`IN_MEDIA_RES`, `COLD_LINE_ECU`, `HITCHCOCK_SECRET`, `CONFRONTATION_OPEN`, `SILENT_CONTRAST`, hoặc `CLIMAX_FLASH_FORWARD`), áp màu `Kodak 2383 Lifted` (`0px` viền đen), mix audio 4-bus đạt `-14.0 LUFS` (`2-pass loudnorm`), chèn thẻ CTA căn giữa `X=540` (`safe_zone_9x16.py`).
-  4. Tự động chạy `video_qc_gate.py inspect` và xuất đủ 5 bảng ảnh soi trong `03_production/qc_inspect/`:
+  3. Dựng mở đầu theo đúng `hook_plan` / `hook_mode` trong blueprint (`straight_open`, `extract_clips`, `custom_sequence`, hoặc 6 mẫu gợi ý), áp dụng **True J-Cut (`j_cut_sec: 0.45–0.70s`, lệch sync `0.000s`)** và **Listener Reaction B-Roll cutaway** (`reaction_brolls[]` cắt chèn sang biểu cảm người nghe trong khi lời thoại chính vẫn chạy liền mạch), giữ đúng `dur` / `pace` từng shot, gắn nhãn `[SPK:<ma>]` vào `cuts.json`, áp màu `Kodak 2383 Lifted` (`0px` viền đen), mix audio 4-bus đạt `-14.0 LUFS` (`2-pass loudnorm`), chèn thẻ CTA căn giữa `X=540` (`safe_zone_9x16.py`).
+  4. Chạy `video_qc_gate.py inspect` xuất đủ 5 bảng ảnh soi trong `03_production/qc_inspect/` và **bắt buộc tự mở soi (`Visual Self-QC`)** `QC_SPEAKER_LIPSYNC_STRIP.jpg`, `QC_FINAL_ALL_CUTS_ZOOM.jpg`, `QC_TRANSITION_PAIRS.jpg` để tự sửa dứt điểm lỗi người trước khi nộp Gate 2:
      - `QC_FINAL_ALL_CUTS_FULL.jpg` & `QC_FINAL_ALL_CUTS_ZOOM.jpg`
      - `QC_SPEAKER_LIPSYNC_STRIP.jpg`
      - `QC_TRANSITION_PAIRS.jpg`
@@ -91,8 +91,8 @@ Mỗi tập phim `<EP>` nằm trong `output/<EP>/`. Swarm khóa cứng quyền g
 
 ### Bước 6 — `@qc-auditor`: Chấm Gate 2 (Video Thành Phẩm, Thang 100 Điểm)
 - Kiểm tra file `.qc_audit.json` và mở soi trực tiếp tất cả bảng ảnh QC trong `03_production/qc_inspect/`:
-  - Kỹ thuật & Audio (`15`) + Hook đúng `hook_mode` không lặp (`15`) + `QC_SPEAKER_LIPSYNC_STRIP` `0%` lip-bleed (`25` — **Hard Fail**) + `QC_TRANSITION_PAIRS` nối mạch & eyeline (`20` — **Hard Fail**) + Nhất quán ghế/đạo cụ (`15`) + CTA `X=540` & nhịp cảm xúc (`10`).
-- Ghi `output/<EP>/04_qc_reports/gate2_score.json`. Yêu cầu `score >= 95` và `0` Hard Fail để chuyển sang `@ops`.
+  - Kỹ thuật & Audio (`15`) + Mở đầu đúng `hook_plan`/`hook_mode` không lặp (`15`) + `QC_SPEAKER_LIPSYNC_STRIP` `0%` lip-bleed (`25` — **Hard Fail**, bao gồm cả `[SPK:BROLL_...]` trong `reaction_brolls` phải ngậm kín môi `100%`) + `QC_TRANSITION_PAIRS` nối mạch & eyeline (`20` — **Hard Fail**) + Nhất quán ghế/đạo cụ (`15`) + CTA `X=540` & nhịp J-Cut/cảm xúc (`10`).
+- Ghi `output/<EP>/04_qc_reports/gate2_score.json` kèm **`per_shot_audit[]`** cho 100% shot (soi chặt 7 lỗi tử huyệt `HF-1..HF-7`: sai người nói theo `[SPK:...]`, mất áo khoác/phụ kiện, méo mặt, lỗi ngón tay, cắt cụt đầu/nhìn lén ống kính, teleport vị trí, đạo cụ tự mọc/biến mất — dính dù chỉ 1 lỗi người -> **FAIL ngay `<= 79`**). Chỉ khi `score >= 95`, `0` Hard Fail và `100%` cờ `per_shot_audit` đạt `true` mới chuyển sang `@ops`.
 
 ### Bước 7 — `@ops`: Ký Chứng Nhận, Đồng Bộ 4 Đích `SHA256` & Ghi Ledger
 1. Ký chứng nhận QC:

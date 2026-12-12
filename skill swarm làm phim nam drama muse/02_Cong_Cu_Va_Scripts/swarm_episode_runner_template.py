@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Template Thực Thi Tập Phim Cho Swarm V52 (`swarm_episode_runner_template.py`).
+Template Thực Thi Tập Phim Cho Swarm V52.1 Script-Driven (`swarm_episode_runner_template.py`).
 
 Đọc hợp đồng chuẩn `01_blueprint/episode_blueprint.json` và tách bạch ghi tệp theo đúng
 vai trò trong Swarm:
@@ -11,8 +11,9 @@ vai trò trong Swarm:
       chạy `faster-whisper` kiểm tra chống lặp từ & cắt cụt cuối câu (`eof_tail >= 0.40s`),
       lưu `03_production/forensic_whisper.json`.
   - Stage 3 (`--stage 3`, dành cho `@producer`):
-      Dựng hậu kỳ linh hoạt theo cả 6 chế độ `hook_mode` (`IN_MEDIA_RES`, `COLD_LINE_ECU`,
-      `HITCHCOCK_SECRET`, `CONFRONTATION_OPEN`, `SILENT_CONTRAST`, `CLIMAX_FLASH_FORWARD`),
+      Dựng hậu kỳ theo kịch bản (hỗ trợ `hook_plan` tùy biến: mở thẳng `straight_open`,
+      trích lát cắt `extract_clips`/`custom_sequence`, hoặc thư viện tham khảo `HOOK_MODES`;
+      tôn trọng `dur` & `pace` từng shot thay vì cắt bóp đồng loạt),
       màu `Kodak 2383 Lifted` (`0px` viền đen), mix audio 4 bus (`-14.0 LUFS` 2-pass),
       thẻ CTA căn giữa `X=540`, chạy `video_qc_gate.py inspect`, xuất `QC_TRANSITION_PAIRS.jpg`
       và `QC_ENDCARD_6FRAMES_STRIP.jpg` vào `03_production/qc_inspect/`.
@@ -51,7 +52,8 @@ from safe_zone_9x16 import audit_rgba_overlay_safe_zone, is_box_safe_9x16
 W, H, FPS, SR = 1080, 1920, 30, 48000
 MAX_MUSE_STREAMS = 5
 
-HOOK_MODES = (
+SUGGESTED_HOOK_MODES = (
+    "STRAIGHT_OPEN",
     "IN_MEDIA_RES",
     "COLD_LINE_ECU",
     "HITCHCOCK_SECRET",
@@ -59,6 +61,7 @@ HOOK_MODES = (
     "SILENT_CONTRAST",
     "CLIMAX_FLASH_FORWARD",
 )
+HOOK_MODES = SUGGESTED_HOOK_MODES
 
 KODAK_2383_LIFTED_VF = (
     "eq=contrast=1.05:saturation=0.97,"
@@ -122,8 +125,11 @@ def load_blueprint(episode_dir: str) -> dict:
         raise FileNotFoundError(f"Thiếu hợp đồng đầu vào: {bp_path}")
     with open(bp_path, "r", encoding="utf-8") as f:
         bp = json.load(f)
-    if bp.get("hook_mode") not in HOOK_MODES:
-        raise ValueError(f"`hook_mode` không hợp lệ: {bp.get('hook_mode')!r}. Hỗ trợ: {HOOK_MODES}")
+    if not str(bp.get("hook_mode") or "").strip():
+        raise ValueError("`episode_blueprint.json` thiếu trường `hook_mode` (tên/mô tả kiểu mở đầu theo kịch bản).")
+    hook_plan = bp.get("hook_plan")
+    if hook_plan is not None and not isinstance(hook_plan, dict):
+        raise ValueError("`hook_plan` phải là JSON object khi được khai báo.")
     if not bp.get("shots"):
         raise ValueError("`episode_blueprint.json` thiếu danh sách `shots`.")
     return bp
@@ -157,29 +163,92 @@ def _resolve_cast_refs(shot: dict, cast_dir: str, default_cast_ids: list[str]) -
     return refs[:4]
 
 
+def _human_guard_kf_suffix(bp: dict, shot: dict) -> str:
+    sid = str(shot.get("id") or "")
+    eyeline = str(shot.get("eyeline") or "")
+    is_cta = ("CTA" in sid.upper()) or ("direct-to-lens" in eyeline.lower())
+    outfit_lock = bp.get("outfit_lock") if isinstance(bp.get("outfit_lock"), dict) else {}
+    cast_ids = shot.get("cast_ids") or ([shot.get("speaker")] if shot.get("speaker") else (bp.get("cast_ids") or []))
+    outfit_bits = [f"{cid}: {outfit_lock[cid]}" for cid in cast_ids if cid in outfit_lock]
+    parts = []
+    if outfit_bits:
+        parts.append("OUTFIT_LOCK: " + "; ".join(outfit_bits) + ".")
+    parts.append(
+        "proper headroom, NEVER crop off half of forehead or head; "
+        "clean 5-finger natural hands, NEVER fused/twisted fingers, "
+        "preserve exact facial identity without exaggerated red/distorted crying or screaming"
+    )
+    if not is_cta:
+        parts.append("ZERO eye-contact with camera lens")
+    return " ".join(parts) + "."
+
+
 def _build_kf_prompt(bp: dict, shot: dict) -> str:
+    guard = _human_guard_kf_suffix(bp, shot)
     if shot.get("kf_prompt"):
-        return str(shot["kf_prompt"])
+        base = str(shot["kf_prompt"]).strip()
+        if "NEVER crop off half of forehead or head" in base:
+            return base
+        return f"{base} {guard}"
     setting = bp.get("setting", "Warm Hanoi townhouse interior")
     seat_lock = json.dumps(bp.get("seat_lock") or {}, ensure_ascii=False)
     return (
         f"Photorealistic vertical 9:16 cinema frame, {shot.get('shot_size', 'MS')}, "
         f"{shot.get('camera_angle', 'eye-level')}, eyeline: {shot.get('eyeline', 'natural')}. "
         f"Setting: {setting}. Seat lock: {seat_lock}. Action: {shot.get('action', '')}. "
-        f"Reveal prop: {bp.get('reveal_prop', '')}. "
+        f"Reveal prop: {bp.get('reveal_prop', '')}. {guard} "
         "Kodak Vision3 500T 2383 film texture, lifted #16151C shadows, ZERO black bars, ZERO text, ZERO watermarks."
     )
 
 
 def _build_video_prompt(bp: dict, shot: dict) -> str:
-    if shot.get("vprompt"):
-        return str(shot["vprompt"])
     speaker = str(shot.get("speaker") or "").strip()
     dialogue = str(shot.get("dialogue") or "").strip()
     action = str(shot.get("action") or "").strip()
     shot_size = str(shot.get("shot_size") or "MS").strip()
     angle = str(shot.get("camera_angle") or "eye-level").strip()
     eyeline = str(shot.get("eyeline") or "locked eyeline").strip()
+    is_cta = ("CTA" in str(shot.get("id") or "").upper()) or ("direct-to-lens" in eyeline.lower())
+    seat_lock = bp.get("seat_lock") if isinstance(bp.get("seat_lock"), dict) else {}
+    outfit_lock = bp.get("outfit_lock") if isinstance(bp.get("outfit_lock"), dict) else {}
+
+    spk_desc = speaker
+    spk_details = []
+    if speaker and speaker in outfit_lock:
+        spk_details.append(str(outfit_lock[speaker]))
+    for k, v in seat_lock.items():
+        if speaker and speaker in str(v):
+            spk_details.append(f"seat {k}: {v}")
+            break
+    if spk_details and speaker:
+        spk_desc = f"{speaker} ({'; '.join(spk_details)})"
+
+    non_speaker_lock = (
+        "STRICT SILENCE & STILLNESS LOCK ON ALL NON-SPEAKERS: all other people in frame MUST keep their lips COMPLETELY SEALED CLOSED, "
+        "hands lowered and still (ZERO mouth opening, ZERO hand-raising/pointing gestures while the speaker talks"
+        + (", ZERO looking at camera lens" if not is_cta else "")
+        + "). "
+    )
+    preserve_lock = (
+        "PRESERVE EXACT OUTFIT & ACCESSORIES (jackets, lanyards, jewelry) from the starting frame throughout the entire clip; "
+        "clean natural 5-finger hands; subtle realistic emotion without facial distortion."
+    )
+
+    if shot.get("vprompt"):
+        vp = str(shot["vprompt"]).strip()
+        if "STRICT SILENCE & STILLNESS LOCK ON ALL NON-SPEAKERS" not in vp:
+            vp = vp.replace(
+                "STRICT SILENCE LOCK ON ALL NON-SPEAKERS:",
+                non_speaker_lock.rstrip() + " Details:",
+            )
+            if "STRICT SILENCE & STILLNESS LOCK ON ALL NON-SPEAKERS" not in vp and dialogue and speaker:
+                vp = f"{vp} {non_speaker_lock}"
+        if "PRESERVE EXACT OUTFIT & ACCESSORIES" not in vp:
+            vp = f"{vp} {preserve_lock}"
+        if not is_cta and "ZERO looking at camera lens" not in vp:
+            vp = f"{vp} ZERO looking at camera lens."
+        return vp
+
     base = (
         f"Photorealistic vertical 9:16 {shot_size} {angle} shot (NO camera cut, eyeline: {eyeline}): "
         f"{action}. "
@@ -187,12 +256,17 @@ def _build_video_prompt(bp: dict, shot: dict) -> str:
     if dialogue and speaker:
         return (
             base
-            + f"ONLY {speaker} opens mouth and speaks clearly in Northern Vietnamese with natural lip-sync: "
+            + f"ONLY {spk_desc} opens mouth and speaks clearly in Northern Vietnamese with natural lip-sync: "
             + f"\"{dialogue}\" "
-            + "STRICT SILENCE LOCK ON ALL NON-SPEAKERS: all other people in frame MUST keep their lips COMPLETELY CLOSED and STILL. "
-            + "Clean diegetic voice and natural foley, NO background music, NO text, NO watermark."
+            + non_speaker_lock
+            + preserve_lock
+            + " Clean diegetic voice and natural foley, NO background music, NO text, NO watermark."
         )
-    return base + "Natural foley only, STRICT SILENCE LOCK (0% speech), NO background music, NO text, NO watermark."
+    silent_lock = (
+        "STRICT SILENCE LOCK (0% speech, lips COMPLETELY SEALED CLOSED throughout clip)"
+        + (", ZERO eye-contact with camera lens." if not is_cta else ".")
+    )
+    return base + preserve_lock + f" Natural foley only, {silent_lock} NO background music, NO text, NO watermark."
 
 
 def run_stage1_keyframes(episode_dir: str, bp: dict, cast_dir: str, assets_dir: str, max_workers: int = 5) -> str:
@@ -203,6 +277,8 @@ def run_stage1_keyframes(episode_dir: str, bp: dict, cast_dir: str, assets_dir: 
     ep_id = bp["episode_id"]
     default_cast = bp.get("cast_ids") or []
     shots = bp["shots"]
+    brolls = list(bp.get("reaction_brolls") or [])
+    all_items = list(shots) + brolls
 
     def _gen(shot: dict) -> tuple[str, str]:
         sid = shot["id"]
@@ -222,21 +298,21 @@ def run_stage1_keyframes(episode_dir: str, bp: dict, cast_dir: str, assets_dir: 
 
     workers = max(1, min(MAX_MUSE_STREAMS, int(max_workers)))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        results = dict(pool.map(_gen, shots))
+        results = dict(pool.map(_gen, all_items))
 
-    cols = 5 if len(shots) >= 5 else max(1, len(shots))
-    rows = max(1, (len(shots) + cols - 1) // cols)
+    cols = 5 if len(all_items) >= 5 else max(1, len(all_items))
+    rows = max(1, (len(all_items) + cols - 1) // cols)
     cw, ch = 360, 640
     sheet = Image.new("RGB", (cw * cols, ch * rows), (20, 19, 26))
     dr = ImageDraw.Draw(sheet)
     fp_font = _resolve_font(assets_dir, bold=False)
     font = ImageFont.truetype(fp_font, 16) if fp_font else ImageFont.load_default()
-    for i, shot in enumerate(shots):
+    for i, shot in enumerate(all_items):
         sid = shot["id"]
         c, r = i % cols, i // cols
         im = Image.open(results[sid]).convert("RGB").resize((cw - 12, ch - 44), Image.Resampling.LANCZOS)
         sheet.paste(im, (c * cw + 6, r * ch + 6))
-        lbl = f"{sid}: {shot.get('shot_size', '')} {shot.get('speaker', '')}".strip()
+        lbl = f"{sid}: {shot.get('shot_size', '')} {shot.get('speaker', shot.get('subject', 'BROLL'))}".strip()
         dr.text((c * cw + 10, r * ch + ch - 32), lbl[:38], fill=(255, 224, 112), font=font)
     cs_p = os.path.join(kf_dir, "Check_KFs.jpg")
     sheet.save(cs_p, quality=93)
@@ -273,6 +349,8 @@ def run_stage2_shoot_and_whisper(episode_dir: str, bp: dict, max_workers: int = 
 
     ep_id = bp["episode_id"]
     shots = bp["shots"]
+    brolls = list(bp.get("reaction_brolls") or [])
+    all_items = list(shots) + brolls
 
     def _shoot(shot: dict) -> tuple[str, dict]:
         sid = shot["id"]
@@ -281,7 +359,8 @@ def run_stage2_shoot_and_whisper(episode_dir: str, bp: dict, max_workers: int = 
             raise FileNotFoundError(f"Thiếu keyframe đầu vào từ Stage 1: {kf_p}")
         mp4_p = os.path.join(clips_dir, f"{sid}_muse_raw.mp4")
         vprompt = _build_video_prompt(bp, shot)
-        dur = int(max(5, min(10, round(float(shot.get("dur", 6))))))
+        raw_dur_val = shot.get("raw_dur", shot.get("dur", 5 if shot in brolls else 6))
+        dur = int(max(5, min(10, round(float(raw_dur_val)))))
         for outer in range(1, 4):
             try:
                 return sid, muse_gen_video(f"{ep_id}_{sid}", vprompt, kf_p, dur, mp4_p, retries=5)
@@ -291,17 +370,17 @@ def run_stage2_shoot_and_whisper(episode_dir: str, bp: dict, max_workers: int = 
         raise RuntimeError(f"Quay clip thất bại cho {sid}")
 
     workers = max(1, min(MAX_MUSE_STREAMS, int(max_workers)))
-    print(f"=== STAGE 2: QUAY {len(shots)} CLIP MUSE ({workers} LUỒNG SONG SONG, TỐI ĐA 5) ===", flush=True)
+    print(f"=== STAGE 2: QUAY {len(all_items)} CLIP MUSE ({workers} LUỒNG SONG SONG, TỐI ĐA 5) ===", flush=True)
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        list(pool.map(_shoot, shots))
+        list(pool.map(_shoot, all_items))
 
     wm = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
     forensic: dict[str, dict] = {}
-    for shot in shots:
+    for shot in all_items:
         sid = shot["id"]
         mp4 = os.path.join(clips_dir, f"{sid}_muse_raw.mp4")
         raw_dur = float(probe_clip(mp4)["duration"])
-        has_speech = bool(str(shot.get("dialogue") or "").strip())
+        has_speech = bool(str(shot.get("dialogue") or "").strip()) and (shot not in brolls)
         words: list[dict] = []
         if has_speech:
             vprompt = _build_video_prompt(bp, shot)
@@ -352,27 +431,26 @@ def run_stage2_shoot_and_whisper(episode_dir: str, bp: dict, max_workers: int = 
 
 def build_hook_and_story_plan(bp: dict, forensic: dict) -> list[dict]:
     """
-    Xây dựng danh sách segment dựng linh hoạt cho TẤT CẢ 6 chế độ `hook_mode` V52:
-      - IN_MEDIA_RES
-      - COLD_LINE_ECU
-      - HITCHCOCK_SECRET
-      - CONFRONTATION_OPEN
-      - SILENT_CONTRAST
-      - CLIMAX_FLASH_FORWARD
-    Đảm bảo không lặp y nguyên cảnh mở đầu ngay sau Hook.
+    Xây dựng danh sách segment dựng theo kịch bản (V52.1 Script-Driven):
+      1. Ưu tiên đọc `hook_plan` từ `episode_blueprint.json` (`straight_open`/`none`,
+         `extract_clips`/`custom_sequence`, hoặc `preset`).
+      2. Nếu không có `hook_plan`: hỗ trợ `STRAIGHT_OPEN`, 6 chế độ gợi ý cũ (tương thích ngược
+         `M01..M05`), hoặc bất kỳ `hook_mode` tự do nào (fallback an toàn vào thẳng `S01`).
+      3. Tôn trọng `dur` & `pace` (`fast`/`normal`/`hold`) của từng shot trong thân bài.
     """
-    hook_mode = bp["hook_mode"]
+    raw_hook_mode = str(bp.get("hook_mode") or "STRAIGHT_OPEN").strip()
+    hook_plan = bp.get("hook_plan")
     shots = bp["shots"]
 
-    def _calc_win(sid: str, min_d: float, pad_pre: float = 0.35, pad_post: float = 0.72, force_ss0: bool = False) -> tuple[float, float]:
+    def _calc_win(sid: str, min_d: float, pad_pre: float = 0.35, pad_post: float = 0.75, force_ss0: bool = False) -> tuple[float, float]:
         inf = forensic[sid]
         rd = float(inf["raw_dur"])
         if inf.get("w0") is None:
-            ss = 0.15
-            return ss, round(min(max(2.2, rd - ss - 0.1), min_d), 3)
+            ss = 0.0 if force_ss0 else 0.15
+            return ss, round(min(max(1.8, rd - ss - 0.1), min_d), 3)
         ss = 0.0 if (force_ss0 or inf["w0"] < pad_pre + 0.1) else round(max(0.0, inf["w0"] - pad_pre), 3)
         end_t = min(rd, max(ss + min_d, (inf["we"] or ss + min_d) + pad_post))
-        return ss, round(max(2.0, end_t - ss), 3)
+        return ss, round(max(1.8, end_t - ss), 3)
 
     hook_candidates = [s for s in shots if s.get("is_hook_source")]
     non_opening_candidates = [s for s in hook_candidates if s["id"] != shots[0]["id"]]
@@ -381,12 +459,85 @@ def build_hook_and_story_plan(bp: dict, forensic: dict) -> list[dict]:
     segments: list[dict] = []
     skip_story_ids: set[str] = set()
 
-    if hook_mode == "CLIMAX_FLASH_FORWARD":
+    use_preset_mode: str | None = None
+    if isinstance(hook_plan, dict):
+        strategy = str(hook_plan.get("strategy") or "").strip().lower()
+        clips = hook_plan.get("clips") if isinstance(hook_plan.get("clips"), list) else []
+        if strategy == "preset":
+            use_preset_mode = str(hook_plan.get("preset") or raw_hook_mode).strip().upper()
+        elif strategy in ("extract_clips", "custom_sequence") and clips:
+            bridge_sec = float(hook_plan.get("bridge_sec") or 0.0)
+            shot_map = {s["id"]: s for s in shots}
+            last_sid = shots[0]["id"]
+            for idx_c, c in enumerate(clips):
+                if not isinstance(c, dict):
+                    continue
+                sid = str(c.get("shot_id") or c.get("src") or "").strip()
+                if not sid or sid not in forensic:
+                    continue
+                rd = float(forensic[sid]["raw_dur"])
+                shot_ref = shot_map.get(sid, {})
+                has_dlg = bool(str(shot_ref.get("dialogue") or "").strip())
+                if "ss" in c and "dur" in c:
+                    c_ss = max(0.0, min(float(c["ss"]), max(0.0, rd - 0.4)))
+                    c_dur = round(max(0.8, min(rd - c_ss, float(c["dur"]))), 3)
+                else:
+                    want_d = float(c.get("dur") or 3.5)
+                    pad_pre = float(c.get("pad_pre", 0.25))
+                    pad_post = float(c.get("pad_post", 0.45))
+                    force_ss0 = bool(c.get("force_ss0", c.get("ss") == 0 or idx_c == 0))
+                    c_ss, c_dur = _calc_win(sid, want_d, pad_pre=pad_pre, pad_post=pad_post, force_ss0=force_ss0)
+                    if c.get("max_dur") is not None:
+                        c_dur = round(min(float(c["max_dur"]), c_dur), 3)
+                seg_h = {
+                    "id": str(c.get("id") or f"H{idx_c + 1:02d}_custom_{sid}"),
+                    "src": sid,
+                    "speaker": str(c.get("speaker") or shot_ref.get("speaker") or "SILENT").strip(),
+                    "ss": c_ss,
+                    "dur": c_dur,
+                    "speech": bool(c.get("speech", has_dlg)),
+                    "j": float(c.get("j", 0.0)),
+                    "l": float(c.get("l", 0.08 if has_dlg else 0.0)),
+                    "fi": float(c.get("fi", 0.14 if idx_c == 0 else 0.0)),
+                    "zoom": float(c.get("zoom", 1.02)),
+                    "is_hook": True,
+                }
+                if c.get("secret_tick"):
+                    seg_h["secret_tick"] = True
+                segments.append(seg_h)
+                last_sid = sid
+                if c.get("skip_in_story") or (sid == shots[0]["id"] and bridge_sec <= 0.0):
+                    skip_story_ids.add(sid)
+
+            if bridge_sec > 0.0 and segments:
+                segments.append({
+                    "id": f"H{len(segments) + 1:02d}_lifted_dark_bridge",
+                    "src": "BRIDGE",
+                    "bridge_src": str(hook_plan.get("bridge_src") or last_sid),
+                    "ss": 0.0,
+                    "dur": round(bridge_sec, 3),
+                    "speech": False,
+                    "j": 0.0,
+                    "l": 0.0,
+                    "zoom": 1.00,
+                    "is_hook_end": True,
+                })
+            elif segments:
+                segments[-1]["is_hook"] = False
+                segments[-1]["is_hook_end"] = True
+        else:
+            # straight_open / none / không khai báo clips -> mở thẳng vào S01
+            pass
+    else:
+        use_preset_mode = raw_hook_mode.upper()
+
+    if use_preset_mode == "CLIMAX_FLASH_FORWARD":
         h1 = primary_hook
         h1_ss, h1_d = _calc_win(h1["id"], 3.0, force_ss0=True, pad_post=0.40)
         segments.append({
             "id": f"H01_flash_{h1['id']}",
             "src": h1["id"],
+            "speaker": str(h1.get("speaker") or "SILENT").strip(),
             "ss": h1_ss,
             "dur": min(3.6, h1_d),
             "speech": bool(str(h1.get("dialogue") or "").strip()),
@@ -398,6 +549,7 @@ def build_hook_and_story_plan(bp: dict, forensic: dict) -> list[dict]:
             segments.append({
                 "id": f"H02_react_{h2['id']}",
                 "src": h2["id"],
+                "speaker": str(h2.get("speaker") or "SILENT").strip(),
                 "ss": h2_ss,
                 "dur": min(2.1, h2_d),
                 "speech": bool(str(h2.get("dialogue") or "").strip()),
@@ -410,12 +562,13 @@ def build_hook_and_story_plan(bp: dict, forensic: dict) -> list[dict]:
             "ss": 0.0, "dur": 0.65, "speech": False, "j": 0.0, "l": 0.0, "zoom": 1.00, "is_hook_end": True,
         })
 
-    elif hook_mode == "IN_MEDIA_RES":
+    elif use_preset_mode == "IN_MEDIA_RES":
         h1 = (hook_candidates or [shots[0]])[0]
         h1_ss, h1_d = _calc_win(h1["id"], 4.2, force_ss0=True, pad_post=0.55)
         segments.append({
             "id": f"H01_inmedia_{h1['id']}",
             "src": h1["id"],
+            "speaker": str(h1.get("speaker") or "SILENT").strip(),
             "ss": h1_ss,
             "dur": min(5.2, h1_d),
             "speech": bool(str(h1.get("dialogue") or "").strip()),
@@ -424,13 +577,14 @@ def build_hook_and_story_plan(bp: dict, forensic: dict) -> list[dict]:
         if h1["id"] == shots[0]["id"]:
             skip_story_ids.add(h1["id"])
 
-    elif hook_mode == "COLD_LINE_ECU":
+    elif use_preset_mode == "COLD_LINE_ECU":
         ecu_cands = [s for s in shots if str(s.get("shot_size", "")).upper() == "ECU" and str(s.get("dialogue") or "").strip()]
         h1 = (ecu_cands or hook_candidates or [shots[0]])[0]
         h1_ss, h1_d = _calc_win(h1["id"], 3.5, pad_pre=0.20, pad_post=0.45)
         segments.append({
             "id": f"H01_coldecu_{h1['id']}",
             "src": h1["id"],
+            "speaker": str(h1.get("speaker") or "SILENT").strip(),
             "ss": h1_ss,
             "dur": min(4.5, h1_d),
             "speech": bool(str(h1.get("dialogue") or "").strip()),
@@ -445,25 +599,27 @@ def build_hook_and_story_plan(bp: dict, forensic: dict) -> list[dict]:
         if h1["id"] == shots[0]["id"]:
             skip_story_ids.add(h1["id"])
 
-    elif hook_mode == "HITCHCOCK_SECRET":
+    elif use_preset_mode == "HITCHCOCK_SECRET":
         h1 = primary_hook
         h1_ss, h1_d = _calc_win(h1["id"], 3.5, force_ss0=True, pad_post=0.45)
         segments.append({
             "id": f"H01_secret_{h1['id']}",
             "src": h1["id"],
+            "speaker": str(h1.get("speaker") or "SILENT").strip(),
             "ss": h1_ss,
             "dur": min(4.6, h1_d),
             "speech": bool(str(h1.get("dialogue") or "").strip()),
             "j": 0.0, "l": 0.08, "fi": 0.14, "zoom": 1.02, "is_hook_end": True, "secret_tick": True,
         })
 
-    elif hook_mode == "CONFRONTATION_OPEN":
+    elif use_preset_mode == "CONFRONTATION_OPEN":
         spoken = [s for s in shots if str(s.get("dialogue") or "").strip()]
         h1 = (hook_candidates or spoken or [shots[0]])[0]
         h1_ss, h1_d = _calc_win(h1["id"], 4.0, force_ss0=True, pad_post=0.50)
         segments.append({
             "id": f"H01_confront_{h1['id']}",
             "src": h1["id"],
+            "speaker": str(h1.get("speaker") or "SILENT").strip(),
             "ss": h1_ss,
             "dur": min(5.0, h1_d),
             "speech": True,
@@ -472,13 +628,14 @@ def build_hook_and_story_plan(bp: dict, forensic: dict) -> list[dict]:
         if h1["id"] == shots[0]["id"]:
             skip_story_ids.add(h1["id"])
 
-    elif hook_mode == "SILENT_CONTRAST":
+    elif use_preset_mode == "SILENT_CONTRAST":
         silent_cands = [s for s in shots if not str(s.get("dialogue") or "").strip()]
         h1 = (silent_cands or hook_candidates or [shots[0]])[0]
         rd = float(forensic[h1["id"]]["raw_dur"])
         segments.append({
             "id": f"H01_silent_{h1['id']}",
             "src": h1["id"],
+            "speaker": str(h1.get("speaker") or "SILENT").strip(),
             "ss": 0.15,
             "dur": round(min(3.8, max(2.4, rd - 0.3)), 3),
             "speech": False,
@@ -487,29 +644,138 @@ def build_hook_and_story_plan(bp: dict, forensic: dict) -> list[dict]:
         if h1["id"] == shots[0]["id"]:
             skip_story_ids.add(h1["id"])
 
-    # Thân bài tuần tự theo `shots`
+    # Thân bài tuần tự theo `shots`, tôn trọng `dur` & `pace` từ kịch bản
+    pace_pad_map = {
+        "fast": 0.45,
+        "normal": 0.75,
+        "hold": 1.15,
+        "emotional": 1.15,
+        "dramatic": 1.15,
+    }
+    brolls_by_shot: dict[str, dict] = {}
+    for br in (bp.get("reaction_brolls") or []):
+        if isinstance(br, dict) and br.get("during_shot") and br.get("id") in forensic:
+            brolls_by_shot.setdefault(str(br["during_shot"]), br)
+
+    def _snap_fps(val: float) -> float:
+        return round(int(round(val * FPS)) / FPS, 4)
+
     for idx, shot in enumerate(shots):
         sid = shot["id"]
         if sid in skip_story_ids:
             continue
         is_last = idx == len(shots) - 1
         has_speech = bool(str(shot.get("dialogue") or "").strip())
-        target_min = max(3.6, min(8.5, float(shot.get("dur", 5.5)) - 0.8))
-        ss, dur = _calc_win(sid, target_min, pad_pre=0.35, pad_post=0.80 if is_last else 0.65)
+        inf = forensic[sid]
+        rd = float(inf["raw_dur"])
+        shot_dur = float(shot.get("dur", 6.0))
+        pace = str(shot.get("pace") or "normal").strip().lower()
+        pad_post = float(shot["pad_post"]) if "pad_post" in shot else pace_pad_map.get(pace, 0.75)
+        if is_last:
+            pad_post = max(pad_post, 0.85)
+
+        if not has_speech:
+            target_min = float(shot.get("min_dur") or min(max(1.8, rd - 0.25), shot_dur))
+        else:
+            target_min = float(shot.get("min_dur") or max(2.8, min(rd - 0.2, shot_dur - 0.35)))
+
+        ss, dur = _calc_win(sid, target_min, pad_pre=float(shot.get("pad_pre", 0.35)), pad_post=pad_post)
+
+        # True Cinema J-Cut (0.000s lip-sync drift): tiếng thoại mới cất sớm j_lead giây trên cuối cảnh trước
+        want_j = float(shot.get("j_cut_sec", 0.0))
+        want_l = float(shot.get("l_cut_sec", 0.14))
+        j_val = -0.14 if (has_speech and idx > 0 and not is_last) else 0.0
+        l_val = want_l if (has_speech and not is_last) else 0.0
+        if has_speech and idx > 0 and not is_last and want_j > 0.15 and inf.get("w0") is not None:
+            prev_seg = segments[-1] if segments else None
+            prev_we = float((forensic.get(prev_seg["src"]) or {}).get("we") or 0.0) if prev_seg else 0.0
+            prev_end_in_raw = (prev_seg["ss"] + prev_seg["dur"]) if prev_seg else 0.0
+            prev_tail = max(0.15, prev_end_in_raw - prev_we) if prev_we > 0 else 0.45
+            a_start = round(max(0.0, float(inf["w0"]) - 0.14), 3)
+            j_lead = round(min(want_j, max(0.25, prev_tail + 0.12), max(0.25, dur - 2.2)), 3)
+            end_t = min(rd, max(a_start + target_min, float(inf["we"] or (a_start + target_min)) + pad_post))
+            v_ss = round(a_start + j_lead, 3)
+            v_dur = round(max(2.0, end_t - v_ss), 3)
+            if v_dur >= 2.0 and v_ss < rd - 1.5:
+                ss, dur, j_val = v_ss, v_dur, -j_lead
+
         seg = {
             "id": f"{sid}_story",
             "src": sid,
+            "speaker": str(shot.get("speaker") or "SILENT").strip(),
             "ss": ss,
             "dur": dur,
             "speech": has_speech,
-            "j": -0.14 if (has_speech and idx > 0 and not is_last) else 0.0,
-            "l": 0.14 if (has_speech and not is_last) else 0.0,
-            "fi": 0.16 if idx == 0 else 0.0,
+            "j": j_val,
+            "l": l_val,
+            "fi": 0.16 if (idx == 0 or len(segments) == 0) else 0.0,
             "fo": 0.35 if is_last else 0.0,
             "zoom": 1.02 if ("OTS" in str(shot.get("shot_size", "")).upper() or is_last) else 1.00,
             "is_cta": is_last,
             "silence_drop": bool(shot.get("silence_drop", False)),
         }
+
+        # Reaction B-Roll Cutaway (biểu cảm người nghe câm đè lên giữa thoại, 0.000s lip-sync drift)
+        br = brolls_by_shot.get(sid)
+        if br and seg["dur"] >= 3.8:
+            br_id = str(br["id"])
+            br_rd = float(forensic[br_id]["raw_dur"])
+            br_ss = float(br.get("ss", 0.35))
+            ins_at = _snap_fps(max(1.1, min(float(br.get("insert_at_sec", round(seg["dur"] * 0.42, 2))), seg["dur"] - 1.4)))
+            br_dur = _snap_fps(min(float(br.get("dur", 2.0)), br_rd - br_ss - 0.15, seg["dur"] - ins_at))
+            if br_dur >= 1.0:
+                full_dur = _snap_fps(seg["dur"])
+                rem = _snap_fps(full_dur - ins_at - br_dur)
+                if rem < 0.75:
+                    extra = round(rem, 4)
+                    if br_ss + br_dur + extra <= br_rd - 0.10:
+                        br_dur = _snap_fps(br_dur + extra)
+                        rem = 0.0
+                    else:
+                        ins_at = _snap_fps(full_dur - br_dur)
+                        rem = 0.0
+                part_a = {
+                    **seg,
+                    "id": f"{sid}_story_A",
+                    "dur": ins_at,
+                    "audio_full_dur": full_dur,
+                    "fo": 0.0,
+                    "is_cta": False,
+                }
+                broll_seg = {
+                    "id": f"{br_id}_broll",
+                    "src": br_id,
+                    "speaker": f"BROLL_{br.get('subject', 'SILENT')}",
+                    "ss": br_ss,
+                    "dur": br_dur,
+                    "speech": False,
+                    "mute_audio": True,
+                    "is_broll": True,
+                    "j": 0.0,
+                    "l": 0.0,
+                    "fi": 0.0,
+                    "fo": seg["fo"] if rem <= 0.0 else 0.0,
+                    "zoom": float(br.get("zoom", 1.03)),
+                    "is_cta": seg["is_cta"] if rem <= 0.0 else False,
+                    "silence_drop": False,
+                }
+                segments.append(part_a)
+                segments.append(broll_seg)
+                if rem >= 0.75:
+                    part_b = {
+                        **seg,
+                        "id": f"{sid}_story_B",
+                        "ss": round(seg["ss"] + ins_at + br_dur, 4),
+                        "dur": rem,
+                        "mute_audio": True,
+                        "j": 0.0,
+                        "l": 0.0,
+                        "fi": 0.0,
+                        "silence_drop": False,
+                    }
+                    segments.append(part_b)
+                continue
+
         segments.append(seg)
     return segments
 
@@ -689,7 +955,8 @@ def run_stage3_assemble_and_inspect(
         if seg.get("is_hook_end"):
             hook_end_sec = seg["t_end"]
         v_files.append(out_seg)
-        cuts_manifest.append({"start": round(seg["t_start"], 3), "end": round(seg["t_end"], 3), "label": seg["id"]})
+        cut_lbl = f"{seg['id']} [SPK:{seg.get('speaker', 'SILENT')}]" if seg["src"] != "BRIDGE" else seg["id"]
+        cuts_manifest.append({"start": round(seg["t_start"], 3), "end": round(seg["t_end"], 3), "label": cut_lbl})
         t_cur += dur
 
     concat_txt = os.path.join(build_dir, "v_concat.txt")
@@ -720,13 +987,14 @@ def run_stage3_assemble_and_inspect(
     bgm_bus = np.zeros((total_samples, 2), dtype=np.float32)
 
     for seg in segments:
-        if seg["src"] == "BRIDGE":
+        if seg["src"] == "BRIDGE" or seg.get("mute_audio"):
             continue
         src_mp4 = os.path.join(clips_dir, f"{seg['src']}_muse_raw.mp4")
         src_total = float(forensic[seg["src"]]["raw_dur"])
         a_ss = max(0.0, seg["ss"] + seg["j"])
         lead = a_ss - seg["ss"]
-        want_d = min(max(0.2, src_total - a_ss), seg["exact_dur"] - lead + seg["l"])
+        base_a_dur = float(seg.get("audio_full_dur") or seg["exact_dur"])
+        want_d = min(max(0.2, src_total - a_ss), base_a_dur - lead + seg["l"])
         clip_a = _fade(_rms_norm(_dec_stereo(src_mp4, seg["id"], a_ss, want_d), seg["speech"]), 0.045, 0.055)
         _mix_at(dlg_bus, clip_a, max(0.0, seg["t_start"] + lead))
 
@@ -745,7 +1013,9 @@ def run_stage3_assemble_and_inspect(
             _mix_at(sfx_bus, _fade(_dec_stereo(sfx_riser, "riser", 0.0, 1.6), 0.15, 0.08), max(0.0, hook_end_sec - 1.5), -16.5)
         if os.path.exists(sfx_boom):
             _mix_at(sfx_bus, _fade(_dec_stereo(sfx_boom, "boom", 0.0, 1.3), 0.02, 0.25), max(0.0, hook_end_sec - 0.35), -15.5)
-    if bp["hook_mode"] == "HITCHCOCK_SECRET" and os.path.exists(sfx_clock):
+    if bp.get("hook_mode") == "HITCHCOCK_SECRET" and os.path.exists(sfx_clock):
+        _mix_at(sfx_bus, _fade(_dec_stereo(sfx_clock, "clk", 0.0, 2.2), 0.05, 0.12), 0.10, -15.5)
+    elif any(seg.get("secret_tick") for seg in segments) and os.path.exists(sfx_clock):
         _mix_at(sfx_bus, _fade(_dec_stereo(sfx_clock, "clk", 0.0, 2.2), 0.05, 0.12), 0.10, -15.5)
 
     bgm_dir = os.path.join(assets_dir, "bgm")

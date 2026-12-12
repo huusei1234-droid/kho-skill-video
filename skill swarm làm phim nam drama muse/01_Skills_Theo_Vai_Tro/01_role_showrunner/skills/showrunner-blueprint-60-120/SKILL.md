@@ -1,39 +1,42 @@
 ---
 name: showrunner-blueprint-60-120
-description: Thiết kế episode_blueprint.json chuẩn hóa với luật thời lượng 60/120 giây, tự động tách Part 1/Part 2, xoay vòng 6 Hook Modes chống lặp qua variety_ledger_tool.py; kích hoạt khi @showrunner nhận nhiệm vụ lập blueprint cho tập phim.
+description: "Thiết kế episode_blueprint.json theo cơ chế Script-Driven (V52.1): thời lượng, tách phần và cấu trúc Hook (hook_plan) đi theo kịch bản thay vì khóa cứng, kết hợp chống lặp 2 tập liền trước qua variety_ledger_tool.py; kích hoạt khi @showrunner nhận nhiệm vụ lập blueprint cho tập phim."
 ---
 
-# Showrunner Blueprint 60/120 & Anti-Repetition Engine
+# Showrunner Blueprint — Kịch Bản Dẫn Dắt (Script-Driven V52.1) & Chống Lặp Series
 
-## Nguyên Tắc Khóa Cứng
-1. **Ước Lượng Thời Lượng Thực Tế (`~3.5 từ/giây`)**:
-   - Tổng thời lượng tập = `Tổng số từ thoại / 3.5` + `Tổng khoảng thở giữa các lượt nói (0.35–0.6s/lượt)` + `Thời lượng các nhịp câm / foley / reaction (0.8–1.5s/nhịp)`.
-   - Mục tiêu chuẩn:
-     - **Tập gọn sắc (`Tight`)**: **`35–60s`** (`6–8` shots).
-     - **Tập đầy đặn (`Full`)**: **`60–120s`** (`8–15` shots).
-     - **Trần cứng (`Hard Cap`)**: **`<= 120s`** cho 1 tập/phần xuất bản.
-2. **Luật Tự Động Tách Phần (`Auto-Split Rule`)**:
-   - Kích hoạt tách khi: `(a) thời lượng ước tính > 120s` HOẶC `(b) kịch bản có 2 đỉnh cao trào riêng biệt`.
-   - **`Part 1` (`~60s`)**: Dựng lên cao trào 1 và cắt gắt ngay tại **điểm treo hồi hộp (Cliffhanger)** với câu kết *"Bấm theo dõi xem tiếp Phần 2"* (`part_info: {"part": 1, "total_parts": 2, "is_split": true}`).
-   - **`Part 2` (`~60s`)**: Nối ngay điểm mở nút, bùng nổ cao trào 2, hóa giải và kết bằng câu hỏi `cta_question` (`part_info: {"part": 2, "total_parts": 2, "is_split": true}`).
-   - Nếu tách phần, báo `@coordinator` xếp nối tiếp `<EP>_P1` và `<EP>_P2` vào hàng đợi FIFO.
+## Nguyên Tắc Kịch Bản Dẫn Dắt (Script-Driven)
+1. **Thời Lượng Theo Nhịp Kịch Bản (`0%` Khóa Cứng Sàn/Trần)**:
+   - Tổng thời lượng tập = `Tổng số từ thoại / 3.5` + `Tổng khoảng thở giữa các lượt nói (0.35–0.75s/lượt)` + `Thời lượng các nhịp câm / foley / reaction (0.8–1.5s/nhịp)` tùy theo `pace` (`fast` | `normal` | `hold`).
+   - **Không ép mọi tập vào khung `35..120s`**:
+     - **Kịch bản 1 cú twist gọn sắc (`25–45s`)**: hợp lệ nếu giải quyết dứt điểm và trọn cảm xúc.
+     - **Tập chuẩn đầy đủ leo thang (`50–85s` / `10–14` shots)**: phù hợp khi cần nhiều nhịp dồn ép trước cú lật kèo.
+     - **Tập tâm lý nặng/nhiều lớp (`90–150s+`)**: vẫn xuất 1 tập liền mạch được nếu mạch cảm xúc liên tục không nên cắt ngang — chỉ cần ghi rõ lý do trong `duration_rationale`.
+   - Mốc **`60/120s`** đóng vai trò **thước đo tham khảo giữ chân khán giả** (nhắc kiểm tra khi `variety_ledger_tool.py` phát cảnh báo tư vấn `warnings`), **không** phải luật chặn cứng.
+2. **Luật Tách Phần Tự Nhiên (`Natural Beat Split`)**:
+   - CHỈ tách `Part 1` / `Part 2` khi kịch bản thực sự có **điểm ngắt hồi / cliffhanger tự nhiên** (ví dụ hết cao trào 1, chuyển sang bí mật tầng 2) mà giữ nguyên 1 video sẽ làm người xem mệt hoặc loãng.
+   - Khi tách: `Part 1` kết ngay tại điểm treo hồi hộp với CTA *"Bấm theo dõi xem tiếp Phần 2"* (`part_info: {"part": 1, "total_parts": 2, "is_split": true}`), `Part 2` nối ngay nút thắt và chốt `cta_question`, báo `@coordinator` xếp nối tiếp `<EP>_P1`, `<EP>_P2` vào hàng đợi FIFO.
 3. **Chống Lặp 2 Tập Liên Tiếp (`SERIES_VARIETY_LEDGER.json`)**:
-   - Không được lặp lại **`hook_mode`**, **`setting`** (phòng/không gian chính), hoặc **`reveal_prop`** (tang vật/đạo cụ mở nút) của **2 tập liền kề gần nhất**.
+   - Không được lặp lại y hệt **`hook_mode`**, **`setting`** (phòng/không gian chính), hoặc **`reveal_prop`** (tang vật/đạo cụ mở nút) của **2 tập liền kề gần nhất**.
 4. **Hợp Đồng Nhân Vật & Chỗ Ngồi Cố Định (`cast_ids` + `seat_lock`)**:
    - Khóa đúng mã gia phả `CHARACTER\` (`G01..G06`, ví dụ `G01_03a` Bà Hạnh, `G01_05a` Thảo, `G01_08` Linh, `G01_04b` Tuấn).
    - Khai báo cứng `seat_lock` ngay từ đầu (`front_left`, `back_left`, `right`, `standing`, ...) để `@director`, `@producer`, và `@qc-auditor` đối chiếu 1:1.
 
-## 6 Hook Modes Xoay Vòng Bắt Buộc
-Chỉ được chọn **1 trong 6 chế độ** sau cho `hook_mode`:
-1. **`IN_MEDIA_RES`**: Mở thẳng vào giữa hành động xung đột hoặc va chạm vật lý đang diễn ra ở giây `0–4s` (ví dụ: đặt mạnh vật chứng, sập cửa, giằng co có thoại), rồi mới lùi/dẫn vào đầu câu chuyện.
-2. **`COLD_LINE_ECU`**: Khung cực cận (`ECU 85–135mm`) vào ánh mắt hoặc bờ môi đang kìm nén, thả đúng 1 câu thoại ngắn lạnh gáy/châm ngòi (không BGM) để kéo khán giả ở lại xem lý do.
-3. **`HITCHCOCK_SECRET`**: Cho khán giả nhìn thấy trước vật chứng/mối nguy (`reveal_prop`) ngay ở mở đầu mà các nhân vật trong phòng chưa phát hiện ("quả bom dưới bàn"), tạo căng thẳng chờ khoảnh khắc vỡ lở.
-4. **`CONFRONTATION_OPEN`**: Mở trực diện bằng cú đối chất 2 chiều qua góc máy `OTS` tương phản cao/thấp (`Low-Angle OTS` ↔ `High-Angle Reverse OTS`), đánh thẳng vào mâu thuẫn cốt lõi.
-5. **`SILENT_CONTRAST`**: Mở `2–4s` im lặng lạnh hoặc nhịp sinh hoạt điềm tĩnh có foley đời thực sắc nét (đồng hồ tích tắc, rót trà, lật giấy), tương phản gắt với cú giáng cảm xúc ngay sau đó.
-6. **`CLIMAX_FLASH_FORWARD`**: Trích `3.5–5.5s` từ cú lật kèo cao trào giữa/cuối phim (bắt buộc là shot có `is_hook_source: true`, đủ mặt người nói + câu xung đột tròn nghĩa + cú sững sờ có hành động rõ), qua cầu chuyển tối `#1E1D26` rồi vào `S01`. **Cấm** đưa bàn tay cầm giấy câm vô nghĩa vào Hook và **cấm** phát lại y nguyên cảnh Hook ngay ở `S01/S02`.
+## Thiết Kế Hook Theo Kịch Bản (`hook_plan` & Thư Viện Tham Khảo)
+**Không khóa cứng 6 kiểu Hook**: `@showrunner` được quyền để kịch bản tự chọn mở đầu tự nhiên nhất qua trường **`hook_plan`** trong `episode_blueprint.json`:
+1. **`straight_open`** *(Vào thẳng mạch truyện, không cắt trailer)*: Dùng khi bản thân cảnh `S01` đã có xung đột, câu hỏi, hoặc hình ảnh đủ mạnh để kéo người xem ngay mà không cần trích trước tương lai (`hook_plan: {"strategy": "straight_open"}`).
+2. **`extract_clips` / `custom_sequence`** *(Trích / sắp xếp lát cắt mở đầu theo kịch bản)*: Chỉ định chính xác shot, khoảng thời gian, nhịp cầu tối (`bridge_sec`, có thể `0` nếu nối trực tiếp) và có lặp lại trong thân bài hay không (`skip_in_story`).
+3. **Thư viện 7 kiểu gợi ý tham khảo (`SUGGESTED_HOOK_MODES`)** *(hoặc đặt tên `hook_mode` sáng tạo mới rõ nghĩa cho từng kịch bản)*:
+   - `STRAIGHT_OPEN`: Mở thẳng vào `S01` không trích ghép.
+   - `IN_MEDIA_RES`: Mở thẳng giữa va chạm/xung đột ở giây `0–4s`.
+   - `COLD_LINE_ECU`: Cực cận `85–135mm` vào mắt/môi thả 1 câu thoại sắc lẹm.
+   - `HITCHCOCK_SECRET`: Lộ trước "quả bom dưới bàn" (`reveal_prop`) mà nhân vật chưa biết.
+   - `CONFRONTATION_OPEN`: Đối chất 2 chiều qua `OTS` tương phản cao/thấp ngay mở đầu.
+   - `SILENT_CONTRAST`: Mở im lặng/foley đời thực căng tương phản với cú giáng ngay sau.
+   - `CLIMAX_FLASH_FORWARD`: Nhá `1–2` nhịp cao trào (`is_hook_source: true`, đủ mặt & câu tròn nghĩa) qua cầu tối `#1E1D26` rồi vào `S01` (cấm phát lặp y nguyên ở `S01/S02`).
 
 ## Hợp Đồng Schema `episode_blueprint.json` (Bắt Buộc Khớp 100%)
-Mọi role (`@director`, `@producer`, `@qc-auditor`) và công cụ (`variety_ledger_tool.py`, `swarm_episode_runner_template.py`) dùng chung đúng bộ khóa sau:
+Mọi role (`@director`, `@producer`, `@qc-auditor`) và công cụ (`variety_ledger_tool.py`, `swarm_episode_runner_template.py`) dùng chung cấu trúc sau:
 ```json
 {
   "episode_id": "M01",
@@ -43,8 +46,16 @@ Mọi role (`@director`, `@producer`, `@qc-auditor`) và công cụ (`variety_le
     "total_parts": 1,
     "is_split": false
   },
-  "target_duration_sec": 58,
+  "target_duration_sec": 68,
+  "duration_rationale": "Kịch bản cần 2 nhịp ép trước khi lật bài xét nghiệm, giữ 1 tập liền mạch không tách phần.",
   "hook_mode": "CONFRONTATION_OPEN",
+  "hook_plan": {
+    "strategy": "extract_clips",
+    "bridge_sec": 0.55,
+    "clips": [
+      {"shot_id": "S08", "dur": 3.4, "pad_post": 0.45, "skip_in_story": false}
+    ]
+  },
   "setting": "phong_an_nha_pho_sang_am",
   "reveal_prop": "giay_xet_nghiem_di_ung",
   "cast_ids": ["G01_03a", "G01_05a", "G01_08", "G01_04b"],
@@ -68,6 +79,7 @@ Mọi role (`@director`, `@producer`, `@qc-auditor`) và công cụ (`variety_le
     {
       "id": "S01",
       "dur": 6,
+      "pace": "normal",
       "speaker": "G01_05a",
       "dialogue": "Mẹ ơi, bát thuốc này con uống vào là mẩn đỏ hết người.",
       "shot_size": "WS",
@@ -81,18 +93,21 @@ Mọi role (`@director`, `@producer`, `@qc-auditor`) và công cụ (`variety_le
 ```
 - **Quy tắc các trường trong `shots[]`**:
   - `id`: `"S01"`, `"S02"`, ..., `"Sxx_CTA"`.
-  - `dur`: số nguyên/thực trong khoảng **`5..10`** (phù hợp tạo clip `muse-video`).
+  - `dur`: số nguyên/thực trong khoảng **`5..10`** (phù hợp tạo clip `muse-video`), được `@producer` giữ đúng nhịp theo `dur` & `pace` (không cắt bóp đồng loạt).
+  - `pace` *(tùy chọn, mặc định `"normal"`)*: `"fast"` (gấp gáp, `pad_post=0.45s`), `"normal"` (tự nhiên, `pad_post=0.75s`), `"hold"` (giữ lắng/cảm xúc nặng, `pad_post=1.15s`).
+  - `j_cut_sec` *(khuyến khích 3–5 điểm/tập, `0.45–0.70s`)*: tiếng thoại shot mới cất sớm trước khi cắt hình sang người nói, tránh cắt thẳng khô cứng.
+  - **`reaction_brolls[]` (Chuẩn điện ảnh V52.3 — bắt buộc >= `2–3` B-Roll/tập drama)**: danh sách clip biểu cảm người nghe câm (`5s` Muse raw, chèn `2.0–2.2s` giữa câu thoại cao trào qua `during_shot`, `insert_at_sec`, `dur`, `subject`, `cast_ids`, `shot_size`, `camera_angle`, `eyeline`, `kf_prompt`, `vprompt` khóa `STRICT SILENCE LOCK 0% speech`).
   - `speaker`: mã `G0x_yy` của đúng 1 người nói, hoặc `"SILENT"` khi cảnh câm.
   - `dialogue`: lời thoại tiếng Việt khẩu ngữ tự nhiên (`<= 2.75 từ/giây`), để `""` nếu `speaker == "SILENT"`.
   - `shot_size`: thuộc bộ chuẩn (`EWS`, `WS`, `MLS`, `MS`, `MCU`, `CU`, `ECU`, `Overhead`, `Wide Master`), ưu tiên `70–80% CU/ECU` + `20–30% WS/MLS`.
   - `camera_angle`: đa dạng góc cảm xúc (`Low-Angle -22deg OTS`, `High-Angle +28deg Reverse OTS`, `75deg Bird's-Eye Overhead`, `45deg Tabletop`, `Through-Glass Walk-In`, `Direct-to-Lens 50mm`...), **cấm lặp `>2` cảnh `Eye-Level` liên tiếp**.
   - `eyeline`: chỉ rõ hướng nhìn 2 chiều (khớp `seat_lock`, hoặc `"direct-to-lens"` cho CTA).
   - `action`: hành vi vật lý cụ thể + nhân quả (nếu mang vật chứng mới phải đủ 3 nhịp: bước vào cầm vật chứng → góc `45°` tự tay đặt xuống bàn → reaction sững sờ), khóa rõ **người không nói giữ miệng khép kín**.
-  - `is_hook_source`: `true` nếu shot này là nguồn trích cho `CLIMAX_FLASH_FORWARD` (khi dùng `hook_mode` đó).
+  - `is_hook_source`: `true` nếu shot này có thể làm nguồn trích cho `hook_plan` / `CLIMAX_FLASH_FORWARD`.
 
 ## Quy Trình Thực Hiện
-1. **Bước 1 — Soi Sổ Cái Chống Lặp**: Đọc `SERIES_VARIETY_LEDGER.json` (2 mục cuối) để loại bỏ các `hook_mode`, `setting`, `reveal_prop` bị cấm lặp.
-2. **Bước 2 — Chốt Độ Dài 60/120 & Tách Phần (Nếu Cần)**: Đếm từ thoại + khoảng nghỉ/reaction; nếu `> 120s` hoặc có 2 cao trào -> tách ngay `Part 1` (`~60s` cliffhanger) và `Part 2` (`~60s` kết thúc).
+1. **Bước 1 — Soi Sổ Cái Chống Lặp**: Đọc `SERIES_VARIETY_LEDGER.json` (2 mục cuối) để tránh lặp `hook_mode`, `setting`, `reveal_prop` của 2 tập gần nhất.
+2. **Bước 2 — Để Kịch Bản Dẫn Dắt Độ Dài & Hook**: Tính tổng nhịp thoại + khoảng thở (`fast`/`normal`/`hold`); quyết định mở thẳng hay trích hook (`hook_plan`), giữ 1 tập hay tách phần theo điểm ngắt hồi tự nhiên, ghi rõ `duration_rationale`.
 3. **Bước 3 — Biên Soạn `episode_blueprint.json`**: Dựng đủ chuỗi nhân quả vật lý, khóa `cast_ids` & `seat_lock`, phân bố góc máy đa dạng và kiểm tốc độ thoại `<= 2.75 từ/s`. Ghi ra `output/<EP>/01_blueprint/episode_blueprint.json`.
 4. **Bước 4 — Kiểm Định Tự Động Trước Bàn Giao**:
    Chạy lệnh kiểm tra sổ cái trước khi báo `@director`:
@@ -104,7 +119,7 @@ Mọi role (`@director`, `@producer`, `@qc-auditor`) và công cụ (`variety_le
 5. **Bước 5 — Bàn Giao**: Chỉ khi lệnh `check` trả về hợp lệ (exit code `0`), nhắn `@director` nhận `output/<EP>/01_blueprint/episode_blueprint.json`.
 
 ## Checklist Bắt Buộc Trước Khi Bàn Giao
-- [ ] `target_duration_sec` nằm trong `35..120` (hoặc đã tách sạch `Part 1` / `Part 2` theo luật `60/120`).
+- [ ] Thời lượng `target_duration_sec`, `duration_rationale`, `part_info` và `hook_plan` khớp chặt với nhịp cảm xúc tự nhiên của kịch bản.
 - [ ] `hook_mode`, `setting`, `reveal_prop` không trùng với 2 tập gần nhất trong `SERIES_VARIETY_LEDGER.json`.
-- [ ] `episode_blueprint.json` có đủ 13 trường top-level và mỗi shot đủ 9 trường (`dur` trong `5..10`).
+- [ ] `episode_blueprint.json` có đủ thông tin bắt buộc và mỗi shot giữ đúng thông số (`dur` trong `5..10`, `pace` phù hợp).
 - [ ] Đã chạy `variety_ledger_tool.py check` đạt `PASS` (`0` lỗi).
