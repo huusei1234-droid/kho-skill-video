@@ -14,8 +14,15 @@ Skill này biến nguyên liệu (clip AI, A-roll, giọng, nhạc) thành bản
 > 3. **Đối chiếu A/B Trái–Phải & Chặn ảnh DOM 404 (`E23` & `E18`):** Mọi `<img>` phải giải mã thật (`naturalWidth > 0`); sửa bản cũ phải chạy `visual_ab_regression_and_anti_slop_gate.py compare-ab` xuất `QC_AB_OLD_VS_NEW.jpg`.
 > 4. **Kiến trúc Swiss 2-Zone đối xứng `X=540` & Scrim dìm nền `>= 0.28` (`E24`):** `#upperZone` (`860×586`, `X=110..970, Y=268..854`) + `#lowerZone` (`680×656`, `X=200..880, Y=864..1524`, co về `Y ≤ 1460` khi có Giỏ Hàng Vàng).
 
-## 0. Đọc trước
+## 0. Đọc trước & Tự kéo Source từ máy Windows (Dành cho Muse / Cloud Linux)
 
+- **Nếu bạn đang chạy trên môi trường Cloud / Linux từ xa (như Muse) và người dùng nhắc tên dự án hoặc gửi ảnh chụp màn hình thư mục trên máy Windows (ví dụ `261226_AVPM_Remake_Ref1_pUwx4y_6jpo`):**
+  - **KHÔNG** bảo người dùng tự nén `.zip` gửi tay nếu máy đã cấu hình `~/.config/full_studio/muse_bridge.json`!
+  - Gọi ngay công cụ cầu nối Read-Only đã cài sẵn trong gói skill để tự tìm và kéo toàn bộ source sạch về máy Linux:
+    ```bash
+    python3 ~/workspace/kho-skill-video/"skill edit video full studio"/02_Cong_Cu_Va_Scripts/muse_source_bridge_client.py search "<tên_hoặc_từ_khóa_dự_án>"
+    python3 ~/workspace/kho-skill-video/"skill edit video full studio"/02_Cong_Cu_Va_Scripts/muse_source_bridge_client.py fetch "<tên_dự_án>" --out-dir ~/workspace/projects
+    ```
 - Luôn đọc `AGENTS.md` (mục 8, 10, 11) + `.sync\FEEDBACK_LESSONS_SUMMARY.md` + `HUONG-DAN-AI.md` & `memory\` của thể loại.
 - Cẩm nang chuyên sâu trong `references\` (chỉ mở đúng tệp cần tra): `11_LUAT_KHOA_CUNG_CHROMIUM_60FPS_VA_CONG_AB_V63.md` (`E21..E24`), `01` (Source YuNet & Bóc DNA), `02` (Cắt thoại VN & 10 Casting), `03` (5 Archetype Chữ & 12 Templates), `04` (B-Roll 5 chiều & Nén 3 hồi), `05` (1.346 BGM DSP & 28 LUT), `06` (OmniVoice 0.5.6 song ngữ, Xóa sao `1.18x`, Zero-Drift Frame), `07` (Retention 0–3s & Pattern Interrupt), `08` (16 Chuyển cảnh & VFX GPU), `09` (5 Bàn dựng Premiere/AE/CapCut/DaVinci/Tool Edit), `10` (Playbook 8 thể loại).
 

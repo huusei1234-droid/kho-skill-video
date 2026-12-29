@@ -1,39 +1,51 @@
-# Hướng Dẫn Sử Dụng Bộ Skill Edit Video Full Studio (`V64.6`) Trên Máy Mới
+# Hướng Dẫn Sử Dụng Bộ Skill Edit Video Full Studio (`V64.6`) Trên Máy Mới & Trên Muse (Linux)
 
-Tài liệu cầm tay chỉ việc giúp bạn cài đặt và chạy toàn bộ dây chuyền **Dựng Video, Motion Graphics 60fps, Phụ đề Kinetic, Chỉnh màu LUT, Hòa âm `-14.0 LUFS` và Kiểm duyệt QC** trên một máy tính mới.
+Tài liệu cầm tay chỉ việc giúp bạn cài đặt và chạy toàn bộ dây chuyền **Dựng Video, Motion Graphics 60fps, Phụ đề Kinetic, Chỉnh màu LUT, Hòa âm `-14.0 LUFS` và Kiểm duyệt QC** trên máy Windows mới hoặc môi trường Cloud Linux (`Muse`).
 
 ---
 
-## Bước 1 — Chuẩn Bị Môi Trường Trên Máy Trắng
+## Bước 1 — Chuẩn Bị Môi Trường
 
 1. **Cài sẵn 3 công cụ nền tảng:**
    - **Python 3.10 – 3.12** (khuyến nghị tạo `.venv` riêng).
-   - **FFmpeg & FFprobe** (có hỗ trợ `h264_nvenc` nếu máy có GPU NVIDIA; tự lùi sang `libx264` nếu chạy CPU).
-   - **Microsoft Edge** (có sẵn trên Windows 10/11 — dùng cho động cơ kết xuất đồ họa HTML5/CSS3/SVG 60fps Headless mà không đụng trình duyệt đang mở của bạn).
-2. **Cài đặt thư viện Python:**
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
+   - **FFmpeg & FFprobe** (`h264_nvenc` trên GPU NVIDIA hoặc tự lùi sang `libx264` trên CPU/Linux).
+   - **Trình duyệt Headless kết xuất đồ họa 60fps:** Microsoft Edge trên Windows hoặc `chromium` / `google-chrome` / Playwright Chromium trên Linux.
+2. **Cài đặt thư viện Python & tạo file cấu hình:**
+   ```bash
+   python3 -m venv .venv
+   # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/Muse: source .venv/bin/activate
    pip install -r requirements.txt
+   cp config.example.json config.json
    ```
-3. **Tạo file cấu hình cục bộ (`config.json`):**
-   ```powershell
-   Copy-Item config.example.json config.json
-   ```
-   *(Tuyệt đối không đưa API key thật lên Git; chỉ lưu trong `config.json` cục bộ hoặc biến môi trường).*
 
 ---
 
-## Bước 2 — Gắn Skill Vào AI Agent (Antigravity / Claude Code / Codex / Cursor)
+## Bước 2 — Gắn Skill Vào AI Agent (Antigravity / Claude Code / Codex / Muse)
 
-Chạy 1 lệnh duy nhất để chép bộ trụ cột (`studio-video-motion`, `studio-qc-ops`), 4 Đặc vụ (`capcut-timeline-master`, `tvc-motion-architect`, `creative-director`, `video-qc-auditor`) và 10 mô-đun chuyên sâu vào đúng thư mục cấu hình của AI:
-
-```powershell
+```bash
 # Cài cho toàn bộ AI Agent trên máy (Antigravity + Claude Code + Codex)
-python install_edit_skill.py --target all
+python3 install_edit_skill.py --target all
 
-# Hoặc chỉ cài riêng vào thư mục .agents/ của 1 dự án cụ thể:
-python install_edit_skill.py --target workspace --workspace-dir "D:\Du_An_Video_Cua_Toi"
+# Hoặc cài riêng vào thư mục .agents/ của 1 dự án cụ thể:
+python3 install_edit_skill.py --target workspace --workspace-dir "./du_an_video"
+```
+
+---
+
+## Bước 2B — Kết Nối Cầu Nối Đọc Trực Tiếp Source Từ Máy Windows Sang Muse (`0%` Nén/Upload Tay)
+
+Khi chạy trên server Linux đám mây (như **Muse**), chỉ cần chạy lệnh lưu khóa kết nối **1 lần duy nhất** (lấy `<KEY>` và `<GIST_ID>` từ chủ máy Windows, `0%` lưu khóa công khai trên Git):
+
+```bash
+python3 ./02_Cong_Cu_Va_Scripts/muse_source_bridge_client.py configure --key "<MASTER_KEY>" --gist "<GIST_ID>"
+```
+
+Từ đó về sau, mỗi khi chủ Studio gửi ảnh chụp màn hình thư mục hoặc nhắn tên dự án, Muse tự động tìm và kéo nguyên bộ source sạch về máy Linux:
+
+```bash
+python3 ./02_Cong_Cu_Va_Scripts/muse_source_bridge_client.py search "261226_AVPM_Remake_Ref1"
+python3 ./02_Cong_Cu_Va_Scripts/muse_source_bridge_client.py tree "261226_AVPM_Remake_Ref1_pUwx4y_6jpo"
+python3 ./02_Cong_Cu_Va_Scripts/muse_source_bridge_client.py fetch "261226_AVPM_Remake_Ref1_pUwx4y_6jpo" --out-dir ~/workspace/projects
 ```
 
 ---
@@ -41,77 +53,53 @@ python install_edit_skill.py --target workspace --workspace-dir "D:\Du_An_Video_
 ## Bước 3 — Dây Chuyền 6 Bước Dựng & Hậu Kỳ Chuẩn Studio
 
 ### 3.1. Bước 0 — Tư duy Đạo diễn Chống Rập Khuôn & Định tuyến Mô-đun
-```powershell
-python -X utf8 ._Cong_Cu_Va_Scripts\studio_skill_router.py --recommend "Dựng video essay 9:16 60fps về nghề Editor"
-python -X utf8 ._Cong_Cu_Va_Scripts\creative_director_thinking_agent.py think --brand "STUDIO" --kind essay --brief "Khởi nguyên mới của Editor" --project-dir ".\du_an_mau"
+```bash
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/studio_skill_router.py --recommend "Dựng video essay 9:16 60fps về nghề Editor"
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/creative_director_thinking_agent.py think --brand "STUDIO" --kind essay --brief "Khởi nguyên mới của Editor" --project-dir "./du_an_mau"
 ```
 
 ### 3.2. Phân tích Source 2 tầng, Chuẩn hóa Giọng đọc & Chọn BGM/SFX
-```powershell
-# Quét độ nét, rung máy, cỡ cảnh YuNet và chống trùng dHash 64-bit:
-python -X utf8 ._Cong_Cu_Va_Scripts\edit_intelligence_engine.py analyze-sources --help
-
-# Chuẩn hóa kịch bản thu âm song ngữ Anh-Việt & khử âm thừa đầu/cuối câu:
-python -X utf8 ._Cong_Cu_Va_Scriptsoice_pronunciation_and_casting_director.py prepare --help
-
-# Chọn BGM theo DSP & biên đạo SFX chống lỗi lặp "tóc tóc":
-python -X utf8 ._Cong_Cu_Va_Scripts\edit_intelligence_engine.py pick-bgm --help
-python -X utf8 ._Cong_Cu_Va_Scripts\edit_intelligence_engine.py choreograph-sfx --help
+```bash
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/edit_intelligence_engine.py analyze-sources --help
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/voice_pronunciation_and_casting_director.py prepare --help
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/edit_intelligence_engine.py pick-bgm --help
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/edit_intelligence_engine.py choreograph-sfx --help
 ```
 
 ### 3.3. Kết xuất Đồ họa Sân khấu Chromium HTML5/CSS3/SVG 60fps (`0%` OpenCV UI)
-```powershell
-# Xem 12 đại cảnh Swiss 2-Zone X=540 có sẵn:
-python -X utf8 ._Cong_Cu_Va_Scripts\hyperframes_chromium_60fps_stage_engine.py list-archetypes
-
-# Kiểm tra vùng an toàn 9:16 (1080x1920) không chạm 5 vùng cấm TikTok/Reels:
-python -X utf8 ._Cong_Cu_Va_Scripts\safe_zone_9x16.py --help
+```bash
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/hyperframes_chromium_60fps_stage_engine.py list-archetypes
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/safe_zone_9x16.py --help
 ```
 
 ### 3.4. Ráp Phim Cảm Xúc `1.0x`, Phụ Đề Kinetic & Xuất 5 Bàn Dựng Mở Lại Được
-```powershell
-# Tạo mẫu phim.json & ráp phim tốc độ 1.0x (kèm nhạc đa hồi, J/L-Cut, LUT .cube, -14.0 LUFS):
-python -X utf8 ._Cong_Cu_Va_Scriptsilm_assembler.py mau
-python -X utf8 ._Cong_Cu_Va_Scriptsilm_assembler.py plan phim.json
-python -X utf8 ._Cong_Cu_Va_Scriptsilm_assembler.py build phim.json
-
-# Xuất đồng thời Premiere XML, DaVinci EDL, CapCut PC Draft, AE 2027 .jsx & Tool Edit .tedit:
-python -X utf8 ._Cong_Cu_Va_Scripts\multi_nle_master_exporter.py --help
+```bash
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/film_assembler.py mau
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/film_assembler.py plan phim.json
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/film_assembler.py build phim.json
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/multi_nle_master_exporter.py --help
 ```
 
 ### 3.5. Kiểm Tra Chống Tụt Hạng Thẩm Mỹ A/B (`E21..E24`)
-```powershell
-# Quét chặn code vẽ UI thô bằng OpenCV/PIL và kiểm tra kế thừa stage_*.html:
-python -X utf8 ._Cong_Cu_Va_Scriptsisual_ab_regression_and_anti_slop_gate.py check-inheritance --project-dir ".\du_an_mau"
-
-# Đặt khung hình Bản Cũ (Trái) cạnh Bản Mới (Phải) chấm điểm 4 trục thẩm mỹ:
-python -X utf8 ._Cong_Cu_Va_Scriptsisual_ab_regression_and_anti_slop_gate.py compare-ab --old-imgs "cu_1.jpg,cu_2.jpg" --new-imgs "moi_1.jpg,moi_2.jpg" --out-sheet ".\du_an_mau\QC_AB.jpg"
+```bash
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/visual_ab_regression_and_anti_slop_gate.py check-inheritance --project-dir "./du_an_mau"
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/visual_ab_regression_and_anti_slop_gate.py compare-ab --old-imgs "cu_1.jpg,cu_2.jpg" --new-imgs "moi_1.jpg,moi_2.jpg" --out-sheet "./du_an_mau/QC_AB.jpg"
 ```
 
 ### 3.6. Chốt Chặn Dựng Phim (`1.0x`) & Kiểm Duyệt Cổng Cuối (`video_qc_gate.py`)
-```powershell
-# Bước 1: Đo máy kỹ thuật (loudness -14 LUFS, 0px viền đen, 0 lặp từ, xuất 4 bảng ảnh cú cắt)
-python -X utf8 ._Cong_Cu_Va_Scriptsideo_qc_gate.py inspect ".\du_an_mau_Finalideo final.mp4"
-
-# Bước 2: Đo tốc độ thật 1.0x của từng cú cắt
-python -X utf8 ._Cong_Cu_Va_Scripts\production_gate.py check ".\du_an_mau_Finalideo final.mp4" --project-dir ".\du_an_mau"
+```bash
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/video_qc_gate.py inspect "./du_an_mau/05_Final/video final.mp4"
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/production_gate.py check "./du_an_mau/05_Final/video final.mp4" --project-dir "./du_an_mau"
 ```
 
 ---
 
 ## Bước 4 — Tự Kiểm Tra Toàn Bộ Động Cơ (`Self-Test`)
 
-Sau khi cài xong trên máy mới, bạn có thể chạy lệnh tự kiểm tra để xác nhận môi trường hoạt động 100%:
-
-```powershell
-python -X utf8 ._Cong_Cu_Va_Scriptsisual_ab_regression_and_anti_slop_gate.py --self-test
-python -X utf8 ._Cong_Cu_Va_Scriptsetention_hook_and_pacing_architect.py --self-test
-python -X utf8 ._Cong_Cu_Va_Scripts	ransition_vfx_and_camera_physics_engine.py --self-test
-python -X utf8 ._Cong_Cu_Va_Scripts\multi_nle_master_exporter.py --self-test
+```bash
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/muse_source_bridge_client.py --self-test
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/visual_ab_regression_and_anti_slop_gate.py --self-test
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/retention_hook_and_pacing_architect.py --self-test
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/transition_vfx_and_camera_physics_engine.py --self-test
+python3 -X utf8 ./02_Cong_Cu_Va_Scripts/multi_nle_master_exporter.py --self-test
 ```
-
----
-
-## Bước 5 — Prompt Mẫu Giao Việc Cho AI Sau Khi Cài Skill
-
-> *"Hãy đọc skill `studio-video-motion` để dựng cho tôi video dọc `9:16` (`1080×1920 @ 60fps`) từ thư mục source `.\clips` và file thu âm `.oice.wav`. Yêu cầu: giữ tốc độ gốc `1.00x`, kết xuất đồ họa chuyển động qua sân khấu HTML5/CSS3 60fps căn tâm `X=540` (cấm vẽ khung bằng OpenCV/PIL), hòa âm `-14.0 LUFS` có BGM `-22.5 LUFS`, áp LUT màu ấm tự nhiên từ `03_Tai_Nguyen_Mau/luts/`, xuất kèm file dự án mở lại được và kiểm duyệt đầy đủ qua `video_qc_gate.py inspect` + đặc vụ `video-qc-auditor` trước khi bàn giao."*
