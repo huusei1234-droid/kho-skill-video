@@ -1,0 +1,39 @@
+{
+  "project_name": "Aqua Bay Vịnh Ngọc",
+  "subtitle_script": "Biệt thự nghỉ dưỡng",
+  "project_type": "resort",
+  "duration_s": 8.0,
+  "title_pair": "barlow_artful",
+  "polygon_points": [
+    [0.31, 0.43],
+    [0.66, 0.41],
+    [0.73, 0.56],
+    [0.28, 0.59]
+  ],
+  "specs": {
+    "area": "240 m² (10 × 24m)",
+    "legal": "Sổ hồng lâu dài",
+    "frontage": "Mặt tiền 10m · Trục 24m",
+    "price": "Từ 6,8 Tỷ"
+  },
+  "connections": [
+    {
+      "label": "Biển Mỹ Khê",
+      "travel_time": "5 phút",
+      "target": [0.80, 0.35],
+      "icon": "beach"
+    },
+    {
+      "label": "Trung tâm TP",
+      "travel_time": "8 phút",
+      "target": [0.18, 0.34],
+      "icon": "city"
+    },
+    {
+      "label": "Sân bay Quốc tế",
+      "travel_time": "15 phút",
+      "target": [0.24, 0.72],
+      "icon": "airport"
+    }
+  ]
+}

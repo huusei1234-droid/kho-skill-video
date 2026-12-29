@@ -1,0 +1,9 @@
+numpy>=1.26.0
+opencv-python>=4.9.0
+Pillow>=10.3.0
+fonttools>=4.51.0
+faster-whisper>=1.0.3
+aiohttp>=3.9.5
+websockets>=12.0
+scipy>=1.13.0
+soundfile>=0.12.1

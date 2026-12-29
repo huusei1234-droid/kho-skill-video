@@ -1,0 +1,30 @@
+{
+  "studio_root": "./",
+  "python_executable": "python",
+  "ffmpeg_executable": "ffmpeg",
+  "ffprobe_executable": "ffprobe",
+  "edge_headless_executable": "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "services": {
+    "tool_edit_webgpu_url": "http://127.0.0.1:17480",
+    "voice_studio_omnivoice_url": "http://127.0.0.1:3900",
+    "ai_ultra_gateway_url": "http://127.0.0.1:18626",
+    "infinite_canvas_url": "http://127.0.0.1:17371"
+  },
+  "editing_defaults": {
+    "aspect_ratio": "9:16",
+    "resolution": "1080x1920",
+    "fps": 60,
+    "ai_clip_speed_lock": 1.0,
+    "target_loudness_lufs": -14.0,
+    "bgm_under_voice_lufs": -22.5,
+    "true_peak_dbtp_max": -1.0,
+    "center_axis_x": 540,
+    "enforce_e21_no_crude_opencv_ui": true,
+    "enforce_e23_ab_visual_gate": true
+  },
+  "api_keys_optional": {
+    "GEMINI_API_KEY": "",
+    "OPENAI_API_KEY": "",
+    "ANTHROPIC_API_KEY": ""
+  }
+}
