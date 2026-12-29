@@ -1900,6 +1900,9 @@ def find_skills_root() -> Path:
         candidate = directory / SKILL_STORE
         if candidate.is_dir():
             return candidate
+    pkg_mod = Path(__file__).resolve().parent.parent / '01_Skills_Va_Dac_Vu' / '03_Kho_Mo_Dun'
+    if pkg_mod.is_dir():
+        return pkg_mod
     raise FileNotFoundError(f"Không tìm thấy {SKILL_STORE.as_posix()} từ {here}")
 
 
