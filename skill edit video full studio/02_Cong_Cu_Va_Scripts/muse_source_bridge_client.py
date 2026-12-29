@@ -86,8 +86,9 @@ def resolve_live_bridge_url(cfg: dict, force_refresh: bool = False) -> str:
     gist_id = (cfg.get("gist_id") or "").strip()
     if not gist_id:
         raise RuntimeError("Thiếu gist_id hoặc direct_url trong cấu hình cầu nối.")
-    api_url = f"https://api.github.com/gists/{gist_id}"
-    req = urllib.request.Request(api_url, headers={"User-Agent": UA_STR, "Accept": "application/vnd.github+json"})
+    import time as _t
+    api_url = f"https://api.github.com/gists/{gist_id}?_={int(_t.time())}"
+    req = urllib.request.Request(api_url, headers={"User-Agent": UA_STR, "Accept": "application/vnd.github+json", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=20) as resp:
         gdata = json.loads(resp.read().decode("utf-8"))
     files = gdata.get("files") or {}
