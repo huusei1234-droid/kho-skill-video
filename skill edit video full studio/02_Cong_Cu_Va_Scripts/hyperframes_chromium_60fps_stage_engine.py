@@ -157,24 +157,36 @@ def find_safe_headless_chromium() -> str | None:
     for c in candidates:
         if os.path.isfile(c):
             return c
-    for cmd in ("msedge", "chrome", "chromium"):
+    for cmd in ("msedge", "microsoft-edge", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"):
         w = shutil.which(cmd)
         if w and "brave" not in w.lower():
             return w
+    # Linux / Muse container fallback: Playwright bundled Chromium binary
+    pw_glob = sorted(Path.home().glob(".cache/ms-playwright/chromium-*/chrome-linux/chrome"), reverse=True)
+    if pw_glob and pw_glob[0].is_file():
+        return str(pw_glob[0])
     return None
 
 
 def find_node_and_puppeteer() -> tuple[str | None, str | None]:
-    """Tìm `node.exe` và thư mục `puppeteer-core` có sẵn trong studio."""
+    """Tìm `node` và thư mục `puppeteer-core` / `puppeteer` trên cả Windows lẫn Linux (Muse)."""
     node_candidates = [
         shutil.which("node"),
         r"C:\Program Files\nodejs\node.exe",
-        r"D:\antigraviti\.node22\node-v22.14.0-win-x64\node.exe",
+        "/usr/bin/node",
+        "/usr/local/bin/node",
     ]
     node_exe = next((c for c in node_candidates if c and os.path.isfile(c)), None)
     pup_candidates = [
+        HERE.parent / "node_modules" / "puppeteer-core",
+        HERE.parent / "node_modules" / "puppeteer",
         STUDIO_ROOT / "canvas" / "desktop" / "node_modules" / "puppeteer-core",
         STUDIO_ROOT / "node_modules" / "puppeteer-core",
+        STUDIO_ROOT / "node_modules" / "puppeteer",
+        Path.home() / "workspace" / "node_modules" / "puppeteer-core",
+        Path.home() / "workspace" / "node_modules" / "puppeteer",
+        Path("/usr/lib/node_modules/puppeteer-core"),
+        Path("/usr/local/lib/node_modules/puppeteer-core"),
     ]
     pup_dir = next((str(p) for p in pup_candidates if p.is_dir()), None)
     return node_exe, pup_dir

@@ -63,14 +63,17 @@ MIN_SCENE = 2.2
 CROP_W, CROP_H = 936, 1664                     # vùng giữ lại trên khung 1080x1920, bỏ góc phải dưới có sao Gemini
 SAFE_TOP, SAFE_BOTTOM = 254, 1542
 SAFE_W = 900                                   # bề ngang tối đa cho chữ (vùng an toàn TikTok/Reels)
+PKG_SAMPLE_ASSETS = os.path.join(os.path.dirname(HERE), "03_Tai_Nguyen_Mau")
 FONT_DIRS = [
     os.path.join(STUDIO_ROOT, "fonts_tvc_vi"),
+    os.path.join(PKG_SAMPLE_ASSETS, "fonts"),
     os.path.join(STUDIO_ROOT, "BO_KIEN_THUC_TVC_AI_PORTABLE", "03_TAI_NGUYEN_DUNG_CHUNG", "fonts_tvc_vi"),
     os.path.join(STUDIO_ROOT, "00_CAI_DAT_MAY_MOI_ANTIGRAVITY", "fonts_tvc_vi"),
 ]
 LUT_DIR = os.path.join(STUDIO_ROOT, "STUDIO_CHUAN", "00_EDIT_DUNG_CHUNG", "13_Tai_Nguyen_Pro_AE_Va_Premiere_2027", "03_LUTs_3D_Lumetri_Creative")
 LUT_DIRS = [
     LUT_DIR,
+    os.path.join(PKG_SAMPLE_ASSETS, "luts"),
     r"Z:\Drive của tôi\AI_Full_Studio\03_Adobe_AE_Premiere_2027_Pro_Suite\03_LUTs_3D_Lumetri_Creative",
     r"Z:\My Drive\AI_Full_Studio\03_Adobe_AE_Premiere_2027_Pro_Suite\03_LUTs_3D_Lumetri_Creative",
     r"Z:\Máy tính khác\My Computer\Document HT Media\TLH\Edit\06_LUTs Chỉnh Màu Điện Ảnh (.cube)",
@@ -79,9 +82,11 @@ LUT_DIRS = [
 MUSIC_ROOTS = [
     *[rf"Z:\{d}\My Computer\Document HT Media\TLH\Edit\01_Nhạc Nền (BGM)" for d in ("Máy tính khác", "Other computers")],
     os.path.join(STUDIO_ROOT, "STUDIO_CHUAN", "00_EDIT_DUNG_CHUNG", "03_BGM_Nhac_Nen"),
+    os.path.join(PKG_SAMPLE_ASSETS, "bgm"),
 ]
 SFX_ROOTS = [
     os.path.join(STUDIO_ROOT, "STUDIO_CHUAN", "00_EDIT_DUNG_CHUNG", "02_SFX_Va_Am_Thanh_TLH", "02_Hiệu Ứng Âm Thanh (SFX)"),
+    os.path.join(PKG_SAMPLE_ASSETS, "sfx"),
     r"Z:\Drive của tôi\AI_Full_Studio\03_SFX_Pro_Vault",
     r"Z:\My Drive\AI_Full_Studio\03_SFX_Pro_Vault",
     os.path.join(STUDIO_ROOT, "STUDIO_CHUAN", "00_EDIT_DUNG_CHUNG", "13_Tai_Nguyen_Pro_AE_Va_Premiere_2027", "04_Premiere_SFX_Master_48kHz_24bit"),
