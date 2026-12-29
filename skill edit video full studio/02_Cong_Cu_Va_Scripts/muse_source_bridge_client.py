@@ -34,6 +34,7 @@ import zipfile
 from pathlib import Path
 
 CONFIG_PATH = Path(os.environ.get("MUSE_STUDIO_BRIDGE_CONFIG", str(Path.home() / ".config" / "full_studio" / "muse_bridge.json")))
+UA_STR = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 
 def derive_bearer_token(master_key: str) -> str:
@@ -86,7 +87,7 @@ def resolve_live_bridge_url(cfg: dict, force_refresh: bool = False) -> str:
     if not gist_id:
         raise RuntimeError("Thiếu gist_id hoặc direct_url trong cấu hình cầu nối.")
     api_url = f"https://api.github.com/gists/{gist_id}"
-    req = urllib.request.Request(api_url, headers={"User-Agent": "FullStudioMuseClient/1.0", "Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(api_url, headers={"User-Agent": UA_STR, "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=20) as resp:
         gdata = json.loads(resp.read().decode("utf-8"))
     files = gdata.get("files") or {}
@@ -115,7 +116,7 @@ def api_get_json(cfg: dict, path_and_query: str) -> dict:
         try:
             req = urllib.request.Request(
                 f"{base}{path_and_query}",
-                headers={"Authorization": f"Bearer {token}", "User-Agent": "FullStudioMuseClient/1.0"},
+                headers={"Authorization": f"Bearer {token}", "User-Agent": UA_STR},
             )
             with urllib.request.urlopen(req, timeout=45) as r:
                 return json.loads(r.read().decode("utf-8"))
@@ -187,7 +188,7 @@ def cmd_fetch(args: argparse.Namespace) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"[MuseBridge] Đang kéo dự án `{vp}` từ máy Windows Studio...", flush=True)
-    req = urllib.request.Request(dl_url, headers={"Authorization": f"Bearer {token}", "User-Agent": "FullStudioMuseClient/1.0"})
+    req = urllib.request.Request(dl_url, headers={"Authorization": f"Bearer {token}", "User-Agent": UA_STR})
     with tempfile.NamedTemporaryFile(prefix="muse_pull_", suffix=".zip", delete=False) as tf:
         tmp_zip = Path(tf.name)
     try:
@@ -202,7 +203,7 @@ def cmd_fetch(args: argparse.Namespace) -> None:
             # Retry once with fresh Gist pointer in case tunnel rotated
             base_url = resolve_live_bridge_url(cfg, force_refresh=True)
             dl_url = f"{base_url}/api/v1/download-zip?vpath={urllib.parse.quote(vp)}&include_temp={inc}&max_mb={args.max_mb}"
-            req = urllib.request.Request(dl_url, headers={"Authorization": f"Bearer {token}", "User-Agent": "FullStudioMuseClient/1.0"})
+            req = urllib.request.Request(dl_url, headers={"Authorization": f"Bearer {token}", "User-Agent": UA_STR})
             with urllib.request.urlopen(req, timeout=600) as resp, open(tmp_zip, "wb") as out_f:
                 while True:
                     chunk = resp.read(256 * 1024)
